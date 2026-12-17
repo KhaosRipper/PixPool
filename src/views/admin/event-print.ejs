@@ -1,0 +1,51 @@
+<%- include('../partials/head', { title: 'Druckansicht – ' + event.name, template: event.template }) %>
+<% const _v = typeof APP_VERSION !== 'undefined' ? APP_VERSION : '1.3.1'; %>
+<link rel="stylesheet" href="/css/print.css?v=<%= _v %>">
+
+<div class="print-controls">
+  <div class="container">
+    <div class="row-between">
+      <div class="row">
+        <a href="/admin/events/<%= event.id %>" class="btn btn-secondary btn-sm">&larr; Zurück zum Event</a>
+        <strong>Druckansicht: <%= event.name %></strong>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" id="print-now">Drucken / Als PDF speichern</button>
+    </div>
+    <div class="row mt-2 print-options">
+      <div class="field mb-0" style="min-width:240px;">
+        <label for="print-format">Format (auf DIN A4)</label>
+        <select id="print-format">
+          <option value="a4">DIN A4 Poster (1× pro Seite)</option>
+          <option value="a5">DIN A5 Aufsteller (2× auf DIN A4)</option>
+          <option value="table-tent">Tischkarten zum Falten (2× auf DIN A4)</option>
+          <option value="a6">Postkarten / DIN A6 (4× auf DIN A4)</option>
+          <option value="business">Visitenkarten 85×55 mm (8× auf DIN A4)</option>
+        </select>
+      </div>
+      <div class="field mb-0" style="flex:1;min-width:240px;">
+        <label for="print-subtitle">Untertitel / Einladungstext</label>
+        <input type="text" id="print-subtitle" maxlength="120" value="Scanne den QR-Code und teile deine Fotos &amp; Videos mit uns!">
+      </div>
+    </div>
+    <div class="row mt-2 text-sm">
+      <label class="checkbox-row"><input type="checkbox" id="print-show-pass" checked> Passwort anzeigen</label>
+      <label class="checkbox-row"><input type="checkbox" id="print-show-url" checked> URL anzeigen</label>
+      <label class="checkbox-row"><input type="checkbox" id="print-show-guides" checked> Schnitt- &amp; Faltlinien</label>
+      <label class="checkbox-row"><input type="checkbox" id="print-dark-cards"> Dunkle Karten</label>
+    </div>
+  </div>
+</div>
+
+<div class="print-stage">
+  <div
+    class="print-sheet format-a4 show-guides"
+    id="print-sheet"
+    data-event-name="<%= event.name %>"
+    data-guest-url="<%= guestUrl %>"
+    data-password="<%= event.password %>"
+    data-qr="<%= qr %>"
+  ></div>
+</div>
+
+<script src="/js/print.js?v=<%= _v %>"></script>
+<%- include('../partials/foot') %>

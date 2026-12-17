@@ -2,7 +2,10 @@ FROM mirror.gcr.io/library/node:22-alpine
 LABEL org.opencontainers.image.source="https://github.com/KhaosRipper/PixPool"
 LABEL org.opencontainers.image.title="PixPool"
 LABEL org.opencontainers.image.authors="KhaosRipper"
-LABEL org.opencontainers.image.version="1.3.0"
+LABEL org.opencontainers.image.version="1.3.1"
+LABEL net.unraid.docker.icon="https://raw.githubusercontent.com/KhaosRipper/PixPool/main/pixpool-icon.png"
+LABEL net.unraid.docker.webui="http://[IP]:[PORT:3005]/"
+LABEL net.unraid.docker.managed="dockerman"
 
 # sharp benoetigt vips zur Laufzeit
 RUN apk add --no-cache vips su-exec

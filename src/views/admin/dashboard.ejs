@@ -1,7 +1,7 @@
 <%- include('../partials/head', { title: 'Admin-Dashboard' }) %>
 <nav class="navbar">
   <div class="container">
-    <span class="brand"><img src="/img/pixpool-icon.png?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '1.3.0' %>" alt="" class="brand-logo" width="28" height="28">PixPool Admin</span>
+    <span class="brand"><img src="/img/pixpool-icon.png?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '1.3.1' %>" alt="" class="brand-logo" width="28" height="28">PixPool Admin</span>
     <div class="row">
       <a href="/admin/einstellungen" class="btn btn-secondary btn-sm">Einstellungen</a>
       <form method="POST" action="/admin/logout">
@@ -46,5 +46,5 @@
     </div>
   <% } %>
 </div>
-<script src="/js/admin.js?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '1.3.0' %>"></script>
+<script src="/js/admin.js?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '1.3.1' %>"></script>
 <%- include('../partials/foot') %>

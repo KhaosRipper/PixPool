@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1 - 2026-12-17
+
+- QR-Code-Druckansicht pro Event (`/admin/events/:id/print`) im jeweiligen Event-Design mit Layouts für DIN A4 Poster, DIN A5 Aufsteller, gefaltete Tischkarten, DIN A6 Postkarten und Visitenkarten (85×55 mm).
+- PixPool-Logo und Favicon vollständig im Projekt verteilt (`/favicon.ico`, `photo-upload-privat-icon.png`, `ca_profile.xml`, `templates/pixpool.xml`, `net.unraid.docker.icon`-Label im `Dockerfile`).
+- README und Screenshots vollständig auf das aktuelle PixPool-Design und alle Funktionen aktualisiert.
+
 ## 1.3.0 - 2026-12-17
 
 - Cache-Busting (`?v=`) für CSS, JS und Icon-Assets ergänzt sowie feste Logo-Dimensionen (`28×28` / `64×64`) hinterlegt, damit Logo-Größe und NFC-Tag-Button nach Updates sofort ohne Browser-Hard-Refresh funktionieren.

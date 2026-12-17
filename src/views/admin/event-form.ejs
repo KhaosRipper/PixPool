@@ -9,7 +9,7 @@ function toLocalInput(iso) {
 <%- include('../partials/head', { title: mode === 'create' ? 'Neues Event' : event.name }) %>
 <nav class="navbar">
   <div class="container">
-    <a class="brand" href="/admin" style="color:inherit;"><img src="/img/pixpool-icon.png?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '1.3.0' %>" alt="" class="brand-logo" width="28" height="28">PixPool Admin</a>
+    <a class="brand" href="/admin" style="color:inherit;"><img src="/img/pixpool-icon.png?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '1.3.1' %>" alt="" class="brand-logo" width="28" height="28">PixPool Admin</a>
     <a href="/admin" class="btn btn-secondary btn-sm">Zur Übersicht</a>
   </div>
 </nav>
@@ -28,7 +28,7 @@ function toLocalInput(iso) {
             <button type="button" class="btn btn-outline btn-sm" id="open-nfc-modal">NFC-Tag erstellen</button>
           </div>
         </div>
-        <div class="stack" style="align-items:center;gap:6px;"><img class="qr-img" src="<%= qr %>" alt="QR-Code zum Gast-Zugang" style="width:150px;height:150px;"><a class="btn btn-outline btn-sm" href="<%= qr %>" download="pixpool-qr.png">QR-Code speichern</a></div>
+        <div class="stack" style="align-items:center;gap:6px;"><img class="qr-img" src="<%= qr %>" alt="QR-Code zum Gast-Zugang" style="width:150px;height:150px;"><div class="row" style="justify-content:center;"><a class="btn btn-outline btn-sm" href="<%= qr %>" download="pixpool-qr.png">QR-Code speichern</a><a class="btn btn-primary btn-sm" href="/admin/events/<%= event.id %>/print" target="_blank" rel="noopener">QR-Code drucken</a></div></div>
       </div>
       <div class="stats row text-sm">
         <span><strong><%= stats.totalUploads %></strong> Uploads</span>
@@ -161,5 +161,5 @@ function toLocalInput(iso) {
     </div>
   <% } %>
 </div>
-<script src="/js/admin.js?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '1.3.0' %>"></script>
+<script src="/js/admin.js?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '1.3.1' %>"></script>
 <%- include('../partials/foot') %>

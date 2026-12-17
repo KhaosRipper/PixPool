@@ -34,6 +34,9 @@ app.use((req, res, next) => {
 
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
+app.get('/favicon.ico', (req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'public', 'img', 'pixpool-icon.png'));
+});
 app.use(
   express.static(path.join(__dirname, '..', 'public'), {
     maxAge: '1h',

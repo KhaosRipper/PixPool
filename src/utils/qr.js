@@ -7,8 +7,8 @@ function eventUrl(eventId, password) {
   return url.toString();
 }
 
-async function eventQrDataUrl(eventId, password) {
-  return QRCode.toDataURL(eventUrl(eventId, password), { margin: 1, width: 320 });
+async function eventQrDataUrl(eventId, password, width = 320) {
+  return QRCode.toDataURL(eventUrl(eventId, password), { margin: 1, width });
 }
 
 module.exports = { eventUrl, eventQrDataUrl };

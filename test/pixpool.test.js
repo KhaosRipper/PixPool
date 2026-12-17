@@ -11,6 +11,7 @@ process.env.SESSION_SECRET = 'test-session-secret-at-least-32-chars';
 const config = require('../src/config');
 const dataStore = require('../src/dataStore');
 const { buildNdefUriRecord, getNfcInfo } = require('../src/utils/nfc');
+const { eventQrDataUrl } = require('../src/utils/qr');
 const pkg = require('../package.json');
 const pkgLock = require('../package-lock.json');
 
@@ -18,14 +19,14 @@ after(() => {
   fs.rmSync(tmpDataDir, { recursive: true, force: true });
 });
 
-test('Branding, author, and version metadata match PixPool 1.3.0 by KhaosRipper', () => {
+test('Branding, author, and version metadata match PixPool 1.3.1 by KhaosRipper', () => {
   assert.equal(pkg.name, 'pixpool');
-  assert.equal(pkg.version, '1.3.0');
+  assert.equal(pkg.version, '1.3.1');
   assert.equal(pkg.author, 'KhaosRipper');
   assert.equal(pkgLock.name, 'pixpool');
-  assert.equal(pkgLock.version, '1.3.0');
+  assert.equal(pkgLock.version, '1.3.1');
   assert.equal(pkgLock.packages[''].name, 'pixpool');
-  assert.equal(pkgLock.packages[''].version, '1.3.0');
+  assert.equal(pkgLock.packages[''].version, '1.3.1');
 });
 
 test('All 8 existing and 6 new templates exist with light and dark mode CSS', () => {
@@ -137,7 +138,7 @@ test('EJS views render without syntax errors when ejs is installed', async (t) =
 
   const settingsHtml = await render('admin/settings.ejs', {
     csrfToken: 'tok',
-    APP_VERSION: '1.3.0',
+    APP_VERSION: '1.3.1',
     baseUrl: 'http://localhost:3005',
     domainError: null,
     domainSaved: false,
@@ -150,7 +151,7 @@ test('EJS views render without syntax errors when ejs is installed', async (t) =
     uploadSuccess: true,
   });
   assert.match(settingsHtml, /PixPool Admin/);
-  assert.match(settingsHtml, /\/img\/pixpool-icon\.png\?v=1\.3\.0/);
+  assert.match(settingsHtml, /\/img\/pixpool-icon\.png\?v=1\.3\.1/);
   assert.match(settingsHtml, /name="maxImageMb" value="35"/);
   assert.match(settingsHtml, /name="maxVideoMb" value="180"/);
   assert.match(settingsHtml, /name="maxFiles" value="60"/);
@@ -158,15 +159,15 @@ test('EJS views render without syntax errors when ejs is installed', async (t) =
 
   const loginHtml = await render('admin/login.ejs', {
     csrfToken: 'tok',
-    APP_VERSION: '1.3.0',
+    APP_VERSION: '1.3.1',
     error: null,
   });
-  assert.match(loginHtml, /\/img\/pixpool-icon\.png\?v=1\.3\.0/);
+  assert.match(loginHtml, /\/img\/pixpool-icon\.png\?v=1\.3\.1/);
   assert.match(loginHtml, /width="64" height="64"/);
 
   const formHtml = await render('admin/event-form.ejs', {
     csrfToken: 'tok',
-    APP_VERSION: '1.3.0',
+    APP_VERSION: '1.3.1',
     mode: 'create',
     templates: config.TEMPLATES,
     event: {
@@ -186,7 +187,7 @@ test('EJS views render without syntax errors when ejs is installed', async (t) =
   assert.match(formHtml, /Winterzauber/);
 
   const uploadResHtml = await render('guest/upload-result.ejs', {
-    APP_VERSION: '1.3.0',
+    APP_VERSION: '1.3.1',
     event: { id: '123', name: 'Test', template: 'winter-wonderland' },
     success: 2,
     total: 2,
@@ -198,7 +199,7 @@ test('EJS views render without syntax errors when ejs is installed', async (t) =
 
   const uploadHtml = await render('guest/upload.ejs', {
     csrfToken: 'tok',
-    APP_VERSION: '1.3.0',
+    APP_VERSION: '1.3.1',
     event: { id: '123', name: 'Test', template: 'winter-wonderland' },
     open: true,
     maxImageMb: 25,
@@ -207,11 +208,11 @@ test('EJS views render without syntax errors when ejs is installed', async (t) =
   });
   assert.match(uploadHtml, /Bis zu 50 Dateien pro Upload\./);
   assert.match(uploadHtml, /window\.MAX_FILES = 50;/);
-  assert.match(uploadHtml, /\/js\/upload\.js\?v=1\.3\.0/);
+  assert.match(uploadHtml, /\/js\/upload\.js\?v=1\.3\.1/);
 
   const editFormHtml = await render('admin/event-form.ejs', {
     csrfToken: 'tok',
-    APP_VERSION: '1.3.0',
+    APP_VERSION: '1.3.1',
     mode: 'edit',
     templates: config.TEMPLATES,
     guestUrl: 'https://fotos.example.com/e/123?pwd=abc',
@@ -234,8 +235,20 @@ test('EJS views render without syntax errors when ejs is installed', async (t) =
   assert.match(editFormHtml, /NFC-Tag erstellen/);
   assert.match(editFormHtml, /\/admin\/events\/123\/nfc\.ndef/);
   assert.match(editFormHtml, /NTAG213/);
-  assert.match(editFormHtml, /\/js\/admin\.js\?v=1\.3\.0/);
+  assert.match(editFormHtml, /\/js\/admin\.js\?v=1\.3\.1/);
+  assert.match(editFormHtml, /\/admin\/events\/123\/print/);
   assert.match(editFormHtml, /width="28" height="28"/);
+
+  const printHtml = await render('admin/event-print.ejs', {
+    APP_VERSION: '1.3.1',
+    event: { id: '123', name: 'Testparty', template: 'botanical-garden', password: 'abc' },
+    guestUrl: 'https://fotos.example.com/e/123?pwd=abc',
+    qr: 'data:image/png;base64,AA==',
+  });
+  assert.match(printHtml, /id="print-format"/);
+  assert.match(printHtml, /table-tent/);
+  assert.match(printHtml, /\/css\/print\.css\?v=1\.3\.1/);
+  assert.match(printHtml, /\/js\/print\.js\?v=1\.3\.1/);
 });
 
 test('NDEF URI encoder builds valid NFC Forum records with prefix compression', () => {
@@ -264,12 +277,18 @@ test('NDEF URI encoder builds valid NFC Forum records with prefix compression', 
   assert.ok(info.byteLength > 0 && info.byteLength <= 137);
 });
 
-test('PixPool icon PNGs exist with valid PNG headers', () => {
+test('PixPool icon PNGs and Unraid template exist with valid PNG headers', async () => {
   const pngMagic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-  for (const rel of ['pixpool-icon.png', path.join('public', 'img', 'pixpool-icon.png')]) {
+  for (const rel of ['pixpool-icon.png', 'photo-upload-privat-icon.png', path.join('public', 'img', 'pixpool-icon.png')]) {
     const filePath = path.join(__dirname, '..', rel);
     assert.ok(fs.existsSync(filePath), `Missing icon file ${rel}`);
     const header = fs.readFileSync(filePath).subarray(0, 8);
     assert.ok(header.equals(pngMagic), `Invalid PNG magic header for ${rel}`);
   }
+  const mainIcon = fs.readFileSync(path.join(__dirname, '..', 'pixpool-icon.png'));
+  const legacyIcon = fs.readFileSync(path.join(__dirname, '..', 'photo-upload-privat-icon.png'));
+  assert.ok(mainIcon.equals(legacyIcon), 'Legacy icon should match pixpool-icon.png');
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'templates', 'pixpool.xml')), 'Missing templates/pixpool.xml');
+  const qr640 = await eventQrDataUrl('123', 'abc', 640);
+  assert.match(qr640, /^data:image\/png;base64,/);
 });

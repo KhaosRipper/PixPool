@@ -1,6 +1,6 @@
 <img src="pixpool-icon.png" alt="PixPool Logo" width="96">
 
-# PixPool (v1.3.0)
+# PixPool (v1.3.1)
 
 Autor: **KhaosRipper** · Repository: https://github.com/KhaosRipper/PixPool
 
@@ -10,13 +10,13 @@ Moderne, responsive Web-App zum Sammeln und Teilen von Gaeste-Fotos bei Feiern
 
 > **Hinweis & Danksagung (Fork):**  
 > **PixPool** ist ein Fork des großartigen Projekts [EventSnap (`Homelab-Solutions/photo-upload-privat`)](https://github.com/Homelab-Solutions/photo-upload-privat) von **Andreas (Malorley)**.  
-> Vielen Dank an den ursprünglichen Autor für die hervorragende Basis! Dieses Repository wurde auf meine eigenen Bedürfnisse angepasst und u. a. um konfigurierbare Foto-/Video-Upload-Limits im Admin-Bereich, automatische Event-Freigabe, Dark Mode sowie 6 zusätzliche Design-Templates erweitert.
+> Vielen Dank an den ursprünglichen Autor für die hervorragende Basis! Dieses Repository wurde auf meine eigenen Bedürfnisse angepasst und u. a. um konfigurierbare Foto-/Video-Upload-Limits (Größe & Dateianzahl) im Admin-Bereich, automatische Event-Freigabe, NFC-Tags, QR-Code-Druckansicht, Dark Mode sowie 6 zusätzliche Design-Templates erweitert.
 
 ![Galerie](docs/screenshots/01-galerie.png)
 
 ## Features
 
-- Admin-Dashboard: Events anlegen/bearbeiten/loeschen, QR-Code, NFC-Tag (Web NFC & `.ndef`-Export) + Link pro Event
+- Admin-Dashboard: Events anlegen/bearbeiten/loeschen, QR-Code-Druckansicht (DIN A4, DIN A5, Tischkarten, A6, Visitenkarten im Event-Design), NFC-Tag (Web NFC & `.ndef`-Export) + Link pro Event
 - Globale Admin-Einstellungen (`/admin/einstellungen`): Basis-URL/Domain aendern
   (Hinweis auf noetigen manuellen Neustart), Admin-Passwort aendern sowie
   maximale Upload-Groessen (Fotos/Videos) und maximale Dateianzahl pro Upload
@@ -40,20 +40,20 @@ Moderne, responsive Web-App zum Sammeln und Teilen von Gaeste-Fotos bei Feiern
 
 | Ansicht | Beschreibung |
 |---|---|
-| ![Galerie](docs/screenshots/01-galerie.png) | Galerie eines Events im Design „Elegante Hochzeit“: freigegebene Fotos mit Uploader-Namen, Likes, Auswahl und Download. |
-| ![Events](docs/screenshots/02-admin-events.png) | Admin-Übersicht: mehrere Events mit Design, Uploads, Freigaben, Gästen und Speicherbedarf. |
-| ![Event mit QR-Code](docs/screenshots/03-admin-event-qr.png) | Event bearbeiten: Gast-Link, QR-Code, Statistik, ZIP-Download, Sicherung und Einstellungen. |
-| ![Moderation](docs/screenshots/04-admin-moderation.png) | Moderation: Uploads nach Gast gruppiert, Filter nach Status, Freigeben, Ablehnen, Löschen. |
-| ![Gast-Ansichten mobil](docs/screenshots/05-gast-mobil.png) | Gast auf dem Handy: Event-Passwort, Auswahl „Hochladen“ oder „Galerie“, Upload-Seite. |
-| ![Galerie Geburtstag](docs/screenshots/06-galerie-geburtstag.png) | Galerie im Design „Fröhliche Geburtstagsparty“. |
+| ![Galerie](docs/screenshots/01-galerie.png) | Gäste-Galerie im neuen Design „Botanischer Garten“ (Hellmodus): freigegebene Fotos mit Uploader-Namen, Likes, Auswahl und Download. |
+| ![Events Dark Mode](docs/screenshots/02-admin-events.png) | Admin-Übersicht im Dark Mode mit PixPool-Logo, Events, Designs und Speicherstatistik. |
+| ![Event mit QR-Code & NFC](docs/screenshots/03-admin-event-qr.png) | Event bearbeiten: Gast-Link, NFC-Tag-Erstellung, QR-Code, Druckansicht, ZIP-Download und Sicherung. |
+| ![QR-Code Druckansicht](docs/screenshots/04-admin-druckansicht.png) | Druckansicht im Event-Design (z. B. Tischkarten zum Falten, DIN A4, DIN A5, A6 oder Visitenkarten). |
+| ![Einstellungen](docs/screenshots/05-admin-einstellungen.png) | Globale Einstellungen: Basis-URL sowie Upload-Limits für Bildgröße, Videogröße und maximale Dateianzahl. |
+| ![Galerie Dark Mode](docs/screenshots/06-galerie-darkmode.png) | Gäste-Galerie im neuen Design „Winterzauber“ mit aktiviertem Dark Mode. |
 
-Die Screenshots stammen aus der Demo-Instanz des Ursprungsprojekts (mit erfundenen Events, Gästen und selbst erzeugten Grafiken) und zeigen die Grundoberfläche von PixPool.
+Die Screenshots stammen aus einer lokalen PixPool-Demo-Instanz mit erfundenen Events, Gästen und per Skript erzeugten Grafiken (keine echten Fotos oder Personen).
 
 ## Bedienung
 
 1. Unter `/admin` mit dem Admin-Passwort anmelden.
 2. **Neues Event**: Name, Design-Template und Einmalpasswort für Gäste festlegen, optional automatische Freigabe, Zeitfenster und Backup.
-3. Auf der Event-Seite Link, QR-Code oder NFC-Tag (direkt per Android/Web NFC beschreiben oder als `.ndef`-Datei herunterladen) an die Gäste geben.
+3. Auf der Event-Seite Link, QR-Code (als PNG speichern oder direkt über **QR-Code drucken** als Poster, Tischkarte, A5/A6 oder Visitenkarte ausdrucken) oder NFC-Tag (direkt per Android/Web NFC beschreiben oder als `.ndef`-Datei herunterladen) an die Gäste geben.
 4. Gäste öffnen den Link, geben ihren Namen an, wählen **Fotos hochladen** und senden ihre Dateien.
 5. Unter **Fotos moderieren** Uploads auswählen und **Freigeben**, **Ablehnen** oder **Löschen** (bei aktivierter automatischer Freigabe erscheinen neue Uploads sofort in der Galerie).
 6. Freigegebene Fotos erscheinen in der Galerie; Gäste liken und laden herunter. Admin: **Alle Fotos als ZIP**.
@@ -205,7 +205,7 @@ PixPool collects guest photos at events: share a QR code, guests upload from the
 
 ## Container-Image und Unraid
 
-Image: `ghcr.io/khaosripper/pixpool:latest`, Projekt: https://github.com/KhaosRipper/PixPool, Daten unter `/app/data`, Unraid-Vorlage: `templates/photo-upload-privat.xml`.
+Image: `ghcr.io/khaosripper/pixpool:latest`, Projekt: https://github.com/KhaosRipper/PixPool, Daten unter `/app/data`, Unraid-Vorlage: `templates/pixpool.xml` (sowie `templates/photo-upload-privat.xml`, inkl. `net.unraid.docker.icon`-Label im Docker-Image).
 `ADMIN_PASSWORD` ist beim ersten Start erforderlich, `BASE_URL` muss die Adresse für die Gäste sein.
 
 ## Danksagung & Autor

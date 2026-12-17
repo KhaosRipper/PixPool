@@ -194,6 +194,19 @@ router.get('/events/:id', async (req, res) => {
   });
 });
 
+router.get('/events/:id/print', async (req, res) => {
+  const event = await dataStore.getEvent(req.params.id);
+  if (!event) return res.status(404).render('error', { title: 'Nicht gefunden', message: 'Event existiert nicht.' });
+  const guestUrl = eventUrl(event.id, event.password);
+  const qr = await eventQrDataUrl(event.id, event.password, 640);
+  res.render('admin/event-print', {
+    event,
+    template: event.template,
+    guestUrl,
+    qr,
+  });
+});
+
 router.get('/events/:id/nfc.ndef', async (req, res) => {
   const event = await dataStore.getEvent(req.params.id);
   if (!event) return res.status(404).render('error', { title: 'Nicht gefunden', message: 'Event existiert nicht.' });
