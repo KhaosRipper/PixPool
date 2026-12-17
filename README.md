@@ -195,7 +195,7 @@ PixPool collects guest photos at events: share a QR code, guests upload from the
 
 ## Container-Image und Unraid
 
-Image: `ghcr.io/homelab-solutions/photo-upload-privat`, Daten unter `/app/data`, Unraid-Vorlage: `templates/photo-upload-privat.xml`.
+Image: `ghcr.io/khaosripper/pixpool`, Daten unter `/app/data`, Unraid-Vorlage: `templates/photo-upload-privat.xml`.
 `ADMIN_PASSWORD` ist beim ersten Start erforderlich, `BASE_URL` muss die Adresse für die Gäste sein.
 
 ## Autor

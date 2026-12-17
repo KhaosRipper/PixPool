@@ -1,0 +1,47 @@
+/* Neon & Clubnacht: elektrisches Violett & Cyan */
+body.tpl-neon-club {
+  --color-bg: #f3f0ff;
+  --color-surface: #ffffff;
+  --color-input-bg: #ffffff;
+  --color-primary: #6b21d6;
+  --color-primary-contrast: #ffffff;
+  --color-secondary: #00b4d8;
+  --color-text: #1c1133;
+  --color-text-muted: #5f5280;
+  --color-border: #e0d6fa;
+  --font-heading: 'Poppins', 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'Segoe UI', system-ui, sans-serif;
+  --radius: 14px;
+  --radius-lg: 20px;
+  background-image:
+    radial-gradient(circle at 12% 15%, rgba(107, 33, 214, 0.14), transparent 40%),
+    radial-gradient(circle at 88% 85%, rgba(0, 180, 216, 0.16), transparent 42%);
+  background-attachment: fixed;
+}
+body.tpl-neon-club .btn-primary {
+  background: linear-gradient(135deg, #7c2ae8, #00b4d8);
+  color: #ffffff;
+}
+body.tpl-neon-club .brand::before { content: '⚡ '; color: var(--color-primary); }
+
+html[data-theme="dark"] body.tpl-neon-club {
+  --color-bg: #0c0918;
+  --color-surface: #151029;
+  --color-input-bg: #1e1738;
+  --color-primary: #b57bff;
+  --color-primary-contrast: #120824;
+  --color-secondary: #22d3ee;
+  --color-text: #f1ecff;
+  --color-text-muted: #a699cc;
+  --color-border: #2e2452;
+  --color-tile-bg: #1b1433;
+  --color-skeleton-a: #1b1433;
+  --color-skeleton-b: #271d47;
+  background-image:
+    radial-gradient(circle at 12% 15%, rgba(181, 123, 255, 0.18), transparent 40%),
+    radial-gradient(circle at 88% 85%, rgba(34, 211, 238, 0.16), transparent 42%);
+}
+html[data-theme="dark"] body.tpl-neon-club .btn-primary {
+  background: linear-gradient(135deg, #9d5cff, #06b6d4);
+  color: #0b0617;
+}

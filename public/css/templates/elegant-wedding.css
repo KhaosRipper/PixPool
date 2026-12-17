@@ -1,0 +1,45 @@
+/* Elegant Wedding: Gold / Weiss / Roseegold, Serifenschrift */
+body.tpl-elegant-wedding {
+  --color-bg: #fbf6ef;
+  --color-surface: #ffffff;
+  --color-primary: #96691a;
+  --color-primary-contrast: #ffffff;
+  --color-secondary: #e7c9b6;
+  --color-text: #3a2f26;
+  --color-text-muted: #75654f;
+  --color-border: #ecdfcd;
+  --font-heading: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-body: Georgia, 'Times New Roman', serif;
+  --radius: 12px;
+  --radius-lg: 20px;
+  background-image:
+    radial-gradient(circle at 10% 0%, rgba(184, 134, 47, 0.06), transparent 40%),
+    radial-gradient(circle at 90% 100%, rgba(231, 201, 182, 0.25), transparent 45%);
+  background-attachment: fixed;
+}
+body.tpl-elegant-wedding .navbar { border-bottom-color: var(--color-secondary); }
+body.tpl-elegant-wedding .btn-primary { background: linear-gradient(135deg, #96691a, #7a5210); }
+body.tpl-elegant-wedding h1, body.tpl-elegant-wedding h2 { letter-spacing: 0.02em; }
+body.tpl-elegant-wedding .brand::before { content: '✦ '; color: var(--color-primary); }
+
+html[data-theme="dark"] body.tpl-elegant-wedding {
+  --color-bg: #171310;
+  --color-surface: #221c18;
+  --color-input-bg: #2b241e;
+  --color-primary: #d9a74a;
+  --color-primary-contrast: #1a140c;
+  --color-secondary: #8c6b58;
+  --color-text: #f5ede2;
+  --color-text-muted: #b8a895;
+  --color-border: #3a3027;
+  --color-tile-bg: #2a221c;
+  --color-skeleton-a: #2a221c;
+  --color-skeleton-b: #382d25;
+  background-image:
+    radial-gradient(circle at 10% 0%, rgba(217, 167, 74, 0.1), transparent 40%),
+    radial-gradient(circle at 90% 100%, rgba(140, 107, 88, 0.15), transparent 45%);
+}
+html[data-theme="dark"] body.tpl-elegant-wedding .btn-primary {
+  background: linear-gradient(135deg, #d9a74a, #b4832c);
+  color: #1a140c;
+}

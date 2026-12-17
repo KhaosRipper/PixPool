@@ -1,0 +1,51 @@
+<%- include('../partials/head', { title: 'Galerie – ' + event.name, template: event.template }) %>
+<div class="container" style="padding-top:20px;padding-bottom:60px;">
+  <div class="row-between gallery-toolbar">
+    <a href="/e/<%= event.id %>" class="btn btn-secondary btn-sm">&larr; Zurück</a>
+    <h1 class="mt-0" style="font-size:1.2rem;"><%= event.name %> <span class="text-muted text-sm">(<%= photos.length %>)</span></h1>
+    <a href="/e/<%= event.id %>/download-all" class="btn btn-outline btn-sm">Alle laden</a>
+  </div>
+
+  <div class="row mt-2">
+    <button type="button" class="btn btn-primary btn-sm" id="download-selected" disabled><span>Ausgewählte herunterladen (<span id="selected-count">0</span>)</span></button>
+    <button type="button" class="btn btn-secondary btn-sm" id="clear-selection">Auswahl aufheben</button>
+  </div>
+
+  <% if (!photos.length) { %>
+    <div class="card mt-3 text-center">
+      <p class="text-muted">Es wurden noch keine Fotos freigegeben. Schau später wieder vorbei!</p>
+    </div>
+  <% } else { %>
+    <div class="gallery-grid mt-3" id="gallery-grid">
+      <% photos.forEach(function(p) { %>
+        <div class="photo-tile skeleton" data-id="<%= p.id %>" data-type="<%= p.type %>" tabindex="0" role="button" aria-label="<%= p.type === 'video' ? 'Video' : 'Foto' %> öffnen">
+          <input type="checkbox" class="select-check" data-id="<%= p.id %>" aria-label="Zum Download auswählen">
+          <% if (p.type === 'video') { %>
+            <video src="/e/<%= event.id %>/media/<%= p.id %>/original#t=0.1" preload="metadata" muted playsinline></video>
+            <span class="video-badge">▶ Video</span>
+          <% } else { %>
+            <img src="/e/<%= event.id %>/media/<%= p.id %>/thumb" loading="lazy" alt="Foto von <%= showNames ? p.guestName : 'Gast' %>">
+          <% } %>
+          <div class="overlay">
+            <span><% if (showNames) { %><%= p.guestName %><% } else { %>&nbsp;<% } %></span>
+            <button type="button" class="like-btn<%= p.liked ? ' liked' : '' %>" data-id="<%= p.id %>" aria-pressed="<%= p.liked ? 'true' : 'false' %>" aria-label="Gefällt mir"><span aria-hidden="true">❤</span> <span class="like-count"><%= p.likes || 0 %></span></button>
+          </div>
+        </div>
+      <% }) %>
+    </div>
+  <% } %>
+</div>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Großansicht">
+  <button type="button" class="close-btn" id="lightbox-close" aria-label="Schließen">&times;</button>
+  <button type="button" class="nav-btn prev" id="lightbox-prev" aria-label="Vorheriges">&lsaquo;</button>
+  <div id="lightbox-content"></div>
+  <button type="button" class="nav-btn next" id="lightbox-next" aria-label="Nächstes">&rsaquo;</button>
+  <a class="btn btn-secondary btn-sm lightbox-download" id="lightbox-download" href="#">Herunterladen</a>
+</div>
+
+<script>
+  window.EVENT_ID = <%- JSON.stringify(event.id) %>;
+</script>
+<script src="/js/gallery.js"></script>
+<%- include('../partials/foot') %>

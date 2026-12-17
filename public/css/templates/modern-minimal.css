@@ -1,0 +1,42 @@
+/* Modern Minimal: Schwarz/Weiss + eine Akzentfarbe, viel Weissraum */
+body.tpl-modern-minimal {
+  --color-bg: #ffffff;
+  --color-surface: #fafafa;
+  --color-primary: #111111;
+  --color-primary-contrast: #ffffff;
+  --color-secondary: #ff5a3c;
+  --color-text: #111111;
+  --color-text-muted: #6f6f6f;
+  --color-border: #e5e5e5;
+  --font-heading: 'Helvetica Neue', Arial, sans-serif;
+  --font-body: 'Helvetica Neue', Arial, sans-serif;
+  --radius: 4px;
+  --radius-lg: 6px;
+  --shadow: none;
+  --shadow-lg: 0 10px 24px rgba(0,0,0,0.08);
+}
+body.tpl-modern-minimal .card, body.tpl-modern-minimal .card-flat,
+body.tpl-modern-minimal .big-choice, body.tpl-modern-minimal .photo-tile {
+  border-radius: var(--radius);
+  border: 1px solid var(--color-border);
+}
+body.tpl-modern-minimal .btn { border-radius: 2px; }
+body.tpl-modern-minimal .btn-primary { background: var(--color-primary); }
+body.tpl-modern-minimal .like-btn:hover { color: var(--color-secondary); }
+body.tpl-modern-minimal .brand::before { content: '● '; color: var(--color-secondary); }
+
+html[data-theme="dark"] body.tpl-modern-minimal {
+  --color-bg: #0c0c0c;
+  --color-surface: #161616;
+  --color-input-bg: #1f1f1f;
+  --color-primary: #f5f5f5;
+  --color-primary-contrast: #111111;
+  --color-secondary: #ff6b50;
+  --color-text: #f3f3f3;
+  --color-text-muted: #9e9e9e;
+  --color-border: #2a2a2a;
+  --color-tile-bg: #1c1c1c;
+  --color-skeleton-a: #1c1c1c;
+  --color-skeleton-b: #282828;
+  --shadow-lg: 0 10px 24px rgba(0, 0, 0, 0.55);
+}

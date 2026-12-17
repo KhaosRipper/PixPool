@@ -1,0 +1,46 @@
+/* Vibrant Birthday: bunte Verlaeufe, verspielt, runde Formen */
+body.tpl-vibrant-birthday {
+  --color-bg: #fef6ff;
+  --color-surface: #ffffff;
+  --color-primary: #c42a78;
+  --color-primary-contrast: #2a1238;
+  --color-secondary: #6c5ce7;
+  --color-text: #2c2140;
+  --color-text-muted: #6a5f86;
+  --color-border: #f0e0f5;
+  --font-heading: 'Poppins', 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'Segoe UI', system-ui, sans-serif;
+  --radius: 20px;
+  --radius-lg: 28px;
+  background-image:
+    radial-gradient(circle at 15% 10%, rgba(255, 93, 162, 0.16), transparent 40%),
+    radial-gradient(circle at 85% 20%, rgba(108, 92, 231, 0.14), transparent 40%),
+    radial-gradient(circle at 50% 90%, rgba(255, 195, 0, 0.14), transparent 40%);
+  background-attachment: fixed;
+}
+body.tpl-vibrant-birthday .btn-primary {
+  background: linear-gradient(135deg, #ff5da2, #ff9a44);
+}
+body.tpl-vibrant-birthday .card, body.tpl-vibrant-birthday .big-choice, body.tpl-vibrant-birthday .photo-tile {
+  border-radius: var(--radius-lg);
+}
+body.tpl-vibrant-birthday .brand::before { content: '🎉 '; }
+
+html[data-theme="dark"] body.tpl-vibrant-birthday {
+  --color-bg: #16101e;
+  --color-surface: #21182c;
+  --color-input-bg: #2b2038;
+  --color-primary: #ff6eb4;
+  --color-primary-contrast: #1f0c24;
+  --color-secondary: #9b8cff;
+  --color-text: #f5ecff;
+  --color-text-muted: #baa8d4;
+  --color-border: #3a2a4d;
+  --color-tile-bg: #291e36;
+  --color-skeleton-a: #291e36;
+  --color-skeleton-b: #382949;
+  background-image:
+    radial-gradient(circle at 15% 10%, rgba(255, 93, 162, 0.18), transparent 40%),
+    radial-gradient(circle at 85% 20%, rgba(108, 92, 231, 0.2), transparent 40%),
+    radial-gradient(circle at 50% 90%, rgba(255, 195, 0, 0.12), transparent 40%);
+}

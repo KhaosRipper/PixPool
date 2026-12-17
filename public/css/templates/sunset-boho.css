@@ -1,0 +1,46 @@
+/* Boho & Sonnenuntergang: Terrakotta, warmer Sand & Pfirsich */
+body.tpl-sunset-boho {
+  --color-bg: #fdf3eb;
+  --color-surface: #fffaf6;
+  --color-input-bg: #ffffff;
+  --color-primary: #c45a3b;
+  --color-primary-contrast: #ffffff;
+  --color-secondary: #e89b6c;
+  --color-text: #3d231a;
+  --color-text-muted: #825d4f;
+  --color-border: #f0dccd;
+  --font-heading: 'Georgia', 'Times New Roman', serif;
+  --font-body: 'Segoe UI', system-ui, sans-serif;
+  --radius: 16px;
+  --radius-lg: 24px;
+  background-image:
+    radial-gradient(circle at 10% 10%, rgba(196, 90, 59, 0.12), transparent 42%),
+    radial-gradient(circle at 90% 90%, rgba(232, 155, 108, 0.2), transparent 45%);
+  background-attachment: fixed;
+}
+body.tpl-sunset-boho .btn-primary {
+  background: linear-gradient(135deg, #c45a3b, #d97c4a);
+}
+body.tpl-sunset-boho .brand::before { content: '☀ '; color: var(--color-primary); }
+
+html[data-theme="dark"] body.tpl-sunset-boho {
+  --color-bg: #1c120e;
+  --color-surface: #271914;
+  --color-input-bg: #32211b;
+  --color-primary: #e87a58;
+  --color-primary-contrast: #1e0f0a;
+  --color-secondary: #f0aa7d;
+  --color-text: #faeee6;
+  --color-text-muted: #c29e90;
+  --color-border: #422b23;
+  --color-tile-bg: #2e1e18;
+  --color-skeleton-a: #2e1e18;
+  --color-skeleton-b: #3d2921;
+  background-image:
+    radial-gradient(circle at 10% 10%, rgba(232, 122, 88, 0.15), transparent 42%),
+    radial-gradient(circle at 90% 90%, rgba(240, 170, 125, 0.12), transparent 45%);
+}
+html[data-theme="dark"] body.tpl-sunset-boho .btn-primary {
+  background: linear-gradient(135deg, #e87a58, #d46542);
+  color: #1e0f0a;
+}

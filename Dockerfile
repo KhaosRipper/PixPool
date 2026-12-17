@@ -1,5 +1,5 @@
 FROM mirror.gcr.io/library/node:22-alpine
-LABEL org.opencontainers.image.source="https://github.com/Homelab-Solutions/photo-upload-privat"
+LABEL org.opencontainers.image.source="https://github.com/KhaosRipper/PixPool"
 LABEL org.opencontainers.image.title="PixPool"
 LABEL org.opencontainers.image.authors="KhaosRipper"
 LABEL org.opencontainers.image.version="1.1.0"

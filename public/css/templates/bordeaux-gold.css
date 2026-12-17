@@ -1,0 +1,48 @@
+/* Bordeaux & Gold: elegant, aber kraeftiger als Elegante Hochzeit - tiefes Bordeauxrot + Gold */
+body.tpl-bordeaux-gold {
+  --color-bg: #f7ecec;
+  --color-surface: #ffffff;
+  --color-primary: #7a1734;
+  --color-primary-contrast: #ffffff;
+  --color-secondary: #c9a227;
+  --color-text: #35141c;
+  --color-text-muted: #8a5a63;
+  --color-border: #e8d3cf;
+  --font-heading: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-body: Georgia, 'Times New Roman', serif;
+  --radius: 10px;
+  --radius-lg: 18px;
+  --shadow: 0 3px 14px rgba(122, 23, 52, 0.14);
+  --shadow-lg: 0 16px 34px rgba(122, 23, 52, 0.22);
+  background-image:
+    radial-gradient(circle at 8% 0%, rgba(122, 23, 52, 0.08), transparent 42%),
+    radial-gradient(circle at 92% 100%, rgba(201, 162, 39, 0.16), transparent 45%);
+  background-attachment: fixed;
+}
+body.tpl-bordeaux-gold .navbar { border-bottom-color: var(--color-secondary); }
+body.tpl-bordeaux-gold .btn-primary { background: linear-gradient(135deg, #7a1734, #4d0f21); }
+body.tpl-bordeaux-gold .btn-outline { border-color: var(--color-secondary); color: var(--color-secondary); }
+body.tpl-bordeaux-gold h1, body.tpl-bordeaux-gold h2 { letter-spacing: 0.02em; }
+body.tpl-bordeaux-gold .brand::before { content: '♛ '; color: var(--color-secondary); }
+
+html[data-theme="dark"] body.tpl-bordeaux-gold {
+  --color-bg: #190d11;
+  --color-surface: #251319;
+  --color-input-bg: #311a22;
+  --color-primary: #d85a79;
+  --color-primary-contrast: #1c080e;
+  --color-secondary: #dfb844;
+  --color-text: #f7ecee;
+  --color-text-muted: #c69ea6;
+  --color-border: #41222c;
+  --color-tile-bg: #2d1820;
+  --color-skeleton-a: #2d1820;
+  --color-skeleton-b: #3d212c;
+  background-image:
+    radial-gradient(circle at 8% 0%, rgba(216, 90, 121, 0.14), transparent 42%),
+    radial-gradient(circle at 92% 100%, rgba(223, 184, 68, 0.14), transparent 45%);
+}
+html[data-theme="dark"] body.tpl-bordeaux-gold .btn-primary {
+  background: linear-gradient(135deg, #c84868, #9c2b48);
+  color: #fff;
+}

@@ -1,0 +1,46 @@
+/* Winterzauber: Frostweiss & klares Eisblau */
+body.tpl-winter-wonderland {
+  --color-bg: #f1f7fc;
+  --color-surface: #ffffff;
+  --color-input-bg: #ffffff;
+  --color-primary: #2b6cb0;
+  --color-primary-contrast: #ffffff;
+  --color-secondary: #63b3ed;
+  --color-text: #162b42;
+  --color-text-muted: #5a738f;
+  --color-border: #d7e7f5;
+  --font-heading: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-body: 'Segoe UI', system-ui, sans-serif;
+  --radius: 14px;
+  --radius-lg: 22px;
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(99, 179, 237, 0.18), transparent 42%),
+    radial-gradient(circle at 88% 90%, rgba(43, 108, 176, 0.1), transparent 45%);
+  background-attachment: fixed;
+}
+body.tpl-winter-wonderland .btn-primary {
+  background: linear-gradient(135deg, #2b6cb0, #3182ce);
+}
+body.tpl-winter-wonderland .brand::before { content: '❄ '; color: var(--color-primary); }
+
+html[data-theme="dark"] body.tpl-winter-wonderland {
+  --color-bg: #0c1520;
+  --color-surface: #132131;
+  --color-input-bg: #1a2c40;
+  --color-primary: #7cc4fa;
+  --color-primary-contrast: #091828;
+  --color-secondary: #4fa3e3;
+  --color-text: #ebf4fc;
+  --color-text-muted: #98b2cc;
+  --color-border: #233952;
+  --color-tile-bg: #18293d;
+  --color-skeleton-a: #18293d;
+  --color-skeleton-b: #223852;
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(124, 196, 250, 0.15), transparent 42%),
+    radial-gradient(circle at 88% 90%, rgba(49, 130, 206, 0.14), transparent 45%);
+}
+html[data-theme="dark"] body.tpl-winter-wonderland .btn-primary {
+  background: linear-gradient(135deg, #7cc4fa, #4fa3e3);
+  color: #091828;
+}

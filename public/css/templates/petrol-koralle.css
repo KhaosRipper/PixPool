@@ -1,0 +1,39 @@
+/* Petrol & Koralle: modern-knalliger Kontrast, dunkles Petrol + kraeftiges Koralle */
+body.tpl-petrol-koralle {
+  --color-bg: #eef6f6;
+  --color-surface: #ffffff;
+  --color-primary: #0f5b5b;
+  --color-primary-contrast: #ffffff;
+  --color-secondary: #ff6f59;
+  --color-text: #0d2b2b;
+  --color-text-muted: #567373;
+  --color-border: #d7e9e9;
+  --font-heading: 'Helvetica Neue', Arial, sans-serif;
+  --font-body: 'Helvetica Neue', Arial, sans-serif;
+  --radius: 6px;
+  --radius-lg: 10px;
+  --shadow: 0 2px 10px rgba(13, 43, 43, 0.1);
+  --shadow-lg: 0 12px 28px rgba(13, 43, 43, 0.16);
+}
+body.tpl-petrol-koralle .btn { border-radius: 6px; }
+body.tpl-petrol-koralle .btn-primary { background: var(--color-secondary); color: #1a0d0a; }
+body.tpl-petrol-koralle .card, body.tpl-petrol-koralle .big-choice, body.tpl-petrol-koralle .photo-tile {
+  border-radius: var(--radius);
+}
+body.tpl-petrol-koralle .like-btn:hover { color: var(--color-secondary); }
+body.tpl-petrol-koralle .brand::before { content: '◆ '; color: var(--color-secondary); }
+
+html[data-theme="dark"] body.tpl-petrol-koralle {
+  --color-bg: #0b1919;
+  --color-surface: #122626;
+  --color-input-bg: #193333;
+  --color-primary: #39b5b5;
+  --color-primary-contrast: #061818;
+  --color-secondary: #ff7f6b;
+  --color-text: #e9f5f5;
+  --color-text-muted: #93b5b5;
+  --color-border: #223f3f;
+  --color-tile-bg: #162e2e;
+  --color-skeleton-a: #162e2e;
+  --color-skeleton-b: #204040;
+}

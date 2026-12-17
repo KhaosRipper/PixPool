@@ -1,0 +1,47 @@
+/* Mitternachtsgala: tiefes Nachtblau & Champagnergold */
+body.tpl-midnight-gala {
+  --color-bg: #edf1f8;
+  --color-surface: #ffffff;
+  --color-input-bg: #ffffff;
+  --color-primary: #162447;
+  --color-primary-contrast: #ffffff;
+  --color-secondary: #c9a227;
+  --color-text: #121c36;
+  --color-text-muted: #5b6785;
+  --color-border: #d5dceb;
+  --font-heading: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-body: 'Segoe UI', system-ui, sans-serif;
+  --radius: 10px;
+  --radius-lg: 18px;
+  --shadow: 0 4px 14px rgba(18, 28, 54, 0.1);
+  --shadow-lg: 0 16px 34px rgba(18, 28, 54, 0.18);
+  background-image:
+    radial-gradient(circle at 15% 5%, rgba(22, 36, 71, 0.08), transparent 42%),
+    radial-gradient(circle at 85% 95%, rgba(201, 162, 39, 0.15), transparent 45%);
+  background-attachment: fixed;
+}
+body.tpl-midnight-gala .navbar { border-bottom-color: var(--color-secondary); }
+body.tpl-midnight-gala .btn-primary { background: linear-gradient(135deg, #162447, #243b70); }
+body.tpl-midnight-gala .brand::before { content: '✨ '; color: var(--color-secondary); }
+
+html[data-theme="dark"] body.tpl-midnight-gala {
+  --color-bg: #0b1020;
+  --color-surface: #131b33;
+  --color-input-bg: #1a2442;
+  --color-primary: #e2bd6b;
+  --color-primary-contrast: #121629;
+  --color-secondary: #c9a227;
+  --color-text: #eef2fb;
+  --color-text-muted: #9aa7c7;
+  --color-border: #263358;
+  --color-tile-bg: #18223d;
+  --color-skeleton-a: #18223d;
+  --color-skeleton-b: #223055;
+  background-image:
+    radial-gradient(circle at 15% 5%, rgba(74, 108, 204, 0.16), transparent 42%),
+    radial-gradient(circle at 85% 95%, rgba(226, 189, 107, 0.12), transparent 45%);
+}
+html[data-theme="dark"] body.tpl-midnight-gala .btn-primary {
+  background: linear-gradient(135deg, #e2bd6b, #c9a227);
+  color: #121629;
+}

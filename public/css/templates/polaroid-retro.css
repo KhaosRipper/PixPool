@@ -1,0 +1,40 @@
+/* Retro & Polaroid: warmes Papiercreme, Denimblau & Senfgelb */
+body.tpl-polaroid-retro {
+  --color-bg: #f5efe0;
+  --color-surface: #fffdf8;
+  --color-input-bg: #ffffff;
+  --color-primary: #335c67;
+  --color-primary-contrast: #ffffff;
+  --color-secondary: #e09f3e;
+  --color-text: #2a2824;
+  --color-text-muted: #6e6759;
+  --color-border: #e3d9c3;
+  --font-heading: 'Georgia', 'Times New Roman', serif;
+  --font-body: 'Segoe UI', system-ui, sans-serif;
+  --radius: 6px;
+  --radius-lg: 12px;
+  --shadow: 0 4px 12px rgba(42, 40, 36, 0.1);
+}
+body.tpl-polaroid-retro .photo-tile {
+  padding: 8px 8px 28px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+}
+body.tpl-polaroid-retro .btn { border-radius: 8px; }
+body.tpl-polaroid-retro .brand::before { content: '📷 '; }
+
+html[data-theme="dark"] body.tpl-polaroid-retro {
+  --color-bg: #171511;
+  --color-surface: #221f19;
+  --color-input-bg: #2c2820;
+  --color-primary: #66a3b3;
+  --color-primary-contrast: #0f191c;
+  --color-secondary: #e6b15c;
+  --color-text: #f3ede0;
+  --color-text-muted: #b2aa99;
+  --color-border: #3a342a;
+  --color-tile-bg: #221f19;
+  --color-skeleton-a: #29251e;
+  --color-skeleton-b: #363027;
+}

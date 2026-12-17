@@ -1,0 +1,40 @@
+/* Corporate Event: neutral, Blau/Grau, klare Linien, sachlich */
+body.tpl-corporate-event {
+  --color-bg: #f2f4f7;
+  --color-surface: #ffffff;
+  --color-primary: #1f5fa8;
+  --color-primary-contrast: #ffffff;
+  --color-secondary: #5b6b7c;
+  --color-text: #1d2733;
+  --color-text-muted: #647184;
+  --color-border: #dbe1e8;
+  --font-heading: 'Segoe UI', Arial, sans-serif;
+  --font-body: 'Segoe UI', Arial, sans-serif;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --shadow: 0 1px 4px rgba(20, 30, 45, 0.08);
+  --shadow-lg: 0 8px 20px rgba(20, 30, 45, 0.12);
+}
+body.tpl-corporate-event .btn { border-radius: 6px; }
+body.tpl-corporate-event .btn-primary { background: var(--color-primary); }
+body.tpl-corporate-event .card, body.tpl-corporate-event .big-choice, body.tpl-corporate-event .photo-tile {
+  border-radius: var(--radius);
+}
+body.tpl-corporate-event .brand::before { content: '▮ '; color: var(--color-primary); }
+
+html[data-theme="dark"] body.tpl-corporate-event {
+  --color-bg: #0f141b;
+  --color-surface: #18202b;
+  --color-input-bg: #202a38;
+  --color-primary: #4e95e6;
+  --color-primary-contrast: #0b1320;
+  --color-secondary: #8ea0b5;
+  --color-text: #e9eff6;
+  --color-text-muted: #98a8bc;
+  --color-border: #2a3647;
+  --color-tile-bg: #1e2734;
+  --color-skeleton-a: #1e2734;
+  --color-skeleton-b: #2a3648;
+  --shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 10px 24px rgba(0, 0, 0, 0.5);
+}

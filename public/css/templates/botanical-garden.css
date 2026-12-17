@@ -1,0 +1,46 @@
+/* Botanischer Garten: Salbei & Eukalyptus auf hellem Creme, Serifenschrift */
+body.tpl-botanical-garden {
+  --color-bg: #f3f7f2;
+  --color-surface: #ffffff;
+  --color-input-bg: #ffffff;
+  --color-primary: #2d6a4f;
+  --color-primary-contrast: #ffffff;
+  --color-secondary: #74c69d;
+  --color-text: #1b3428;
+  --color-text-muted: #557263;
+  --color-border: #d8e5d8;
+  --font-heading: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-body: 'Segoe UI', system-ui, sans-serif;
+  --radius: 14px;
+  --radius-lg: 22px;
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(45, 106, 79, 0.08), transparent 42%),
+    radial-gradient(circle at 88% 92%, rgba(116, 198, 157, 0.16), transparent 45%);
+  background-attachment: fixed;
+}
+body.tpl-botanical-garden .btn-primary {
+  background: linear-gradient(135deg, #2d6a4f, #1f513b);
+}
+body.tpl-botanical-garden .brand::before { content: '🌿 '; }
+
+html[data-theme="dark"] body.tpl-botanical-garden {
+  --color-bg: #0f1914;
+  --color-surface: #17261f;
+  --color-input-bg: #1e3128;
+  --color-primary: #52b788;
+  --color-primary-contrast: #0b1b13;
+  --color-secondary: #74c69d;
+  --color-text: #e9f3ec;
+  --color-text-muted: #9bb8a6;
+  --color-border: #284034;
+  --color-tile-bg: #1b2d24;
+  --color-skeleton-a: #1b2d24;
+  --color-skeleton-b: #243c30;
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(82, 183, 136, 0.12), transparent 42%),
+    radial-gradient(circle at 88% 92%, rgba(45, 106, 79, 0.18), transparent 45%);
+}
+html[data-theme="dark"] body.tpl-botanical-garden .btn-primary {
+  background: linear-gradient(135deg, #52b788, #3d9a70);
+  color: #0b1b13;
+}

@@ -1,0 +1,66 @@
+<%- include('../partials/head', { title: 'Moderation – ' + event.name }) %>
+<nav class="navbar">
+  <div class="container">
+    <a class="brand" href="/admin" style="color:inherit;">PixPool Admin</a>
+    <a href="/admin/events/<%= event.id %>" class="btn btn-secondary btn-sm">Event-Einstellungen</a>
+  </div>
+</nav>
+
+<div class="container mt-3">
+  <div class="row-between">
+    <h1 class="mt-0">Moderation: <%= event.name %></h1>
+    <span class="badge badge-pending"><%= guestGroups.reduce((n,g) => n + g.photos.filter(p=>p.status==='pending').length, 0) %> zu prüfen</span>
+  </div>
+
+  <form method="POST" action="/admin/events/<%= event.id %>/bulk" id="bulk-form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="filter-chips mt-2" role="group" aria-label="Filter">
+      <button type="button" class="chip active" data-filter="all">Alle</button>
+      <button type="button" class="chip" data-filter="pending">Zu prüfen</button>
+      <button type="button" class="chip" data-filter="approved">Freigegeben</button>
+      <button type="button" class="chip" data-filter="rejected">Abgelehnt</button>
+    </div>
+    <div class="row bulk-bar mt-1">
+      <span class="text-sm text-muted" aria-live="polite"><span id="sel-count">0</span> ausgewählt</span>
+      <button class="btn btn-outline btn-sm" type="button" id="select-visible">Sichtbare auswählen</button>
+      <button class="btn btn-primary btn-sm" name="action" value="approve" type="submit">Freigeben</button>
+      <button class="btn btn-secondary btn-sm" name="action" value="reject" type="submit">Ablehnen</button>
+      <button class="btn btn-danger btn-sm" name="action" value="delete" type="submit" data-confirm="Ausgewählte Fotos wirklich löschen? Das kann nicht rückgängig gemacht werden.">Löschen</button>
+    </div>
+
+    <% if (!guestGroups.length) { %>
+      <div class="card mt-2 text-center"><p class="text-muted">Noch keine Uploads vorhanden.</p></div>
+    <% } %>
+
+    <% guestGroups.forEach(function(g) { %>
+      <div class="guest-group mt-3">
+        <div class="row-between guest-group-header">
+          <strong><%= g.guestName %> &ndash; <%= g.photos.length %> Fotos</strong>
+          <div class="row">
+            <label class="text-sm"><input type="checkbox" class="select-all-guest"> Alle auswählen</label>
+            <a class="btn btn-outline btn-sm" href="/admin/events/<%= event.id %>/download-guest/<%= g.guestFolder %>">ZIP</a>
+          </div>
+        </div>
+        <div class="gallery-grid">
+          <% g.photos.forEach(function(p) { %>
+            <div class="photo-tile" data-status="<%= p.status %>">
+              <input type="checkbox" class="select-check photo-checkbox" name="photoIds" value="<%= p.id %>" aria-label="Auswählen">
+              <% if (p.type === 'video') { %>
+                <video src="/admin/events/<%= event.id %>/media/<%= p.id %>/original#t=0.1" preload="metadata" muted playsinline controls></video>
+                <span class="video-badge">▶</span>
+              <% } else { %>
+                <a class="tile-open" href="/admin/events/<%= event.id %>/media/<%= p.id %>/original" target="_blank" rel="noopener" aria-label="Original in neuem Tab öffnen"><img src="/admin/events/<%= event.id %>/media/<%= p.id %>/thumb" loading="lazy" alt="Upload von <%= g.guestName %>"></a>
+              <% } %>
+              <div class="overlay">
+                <span class="badge badge-<%= p.status %>"><%= statusLabel(p.status) %></span>
+                <span>❤ <%= p.likes || 0 %></span>
+              </div>
+            </div>
+          <% }) %>
+        </div>
+      </div>
+    <% }) %>
+  </form>
+</div>
+<script src="/js/admin.js"></script>
+<%- include('../partials/foot') %>
