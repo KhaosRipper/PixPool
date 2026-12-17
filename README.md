@@ -2,11 +2,19 @@
 
 # PixPool (v2.0.0)
 
+**TypeScript · Express 5 · Node.js 24 LTS · Zod 4 · Helmet 9 · Docker · Unraid**  
 Autor: **KhaosRipper** · Repository: https://github.com/KhaosRipper/PixPool
 
 Moderne, responsive Web-App zum Sammeln, Moderieren und Teilen von Gäste-Fotos und -Videos bei Feiern (Hochzeit, Geburtstag, Firmenevent, ...). Multi-Event-fähig, aufgebaut mit **TypeScript**, **Express 5**, **Zod**, **Helmet**, **Pino**, atomarem JSON-Storage (keine SQL-Datenbank nötig) und Multi-Stage-Docker-Build auf **Node.js 24 LTS**.
 
 ![Galerie](docs/screenshots/01-galerie.png)
+
+## Neu in v2.0.0
+
+- **Kompletter TypeScript- & Express-5-Neuaufbau**: Strikte Typisierung (`strict: true`, `NodeNext` ESM), saubere Schichttrennung (`config`, `domain`, `infrastructure`, `middleware`, `modules`, `shared`) und zentrales Error-Handling.
+- **Maximale Sicherheit (0 `npm audit`-Schwachstellen)**: **Helmet 9** (`Content-Security-Policy`, `X-Frame-Options`, `Referrer-Policy`), **Zod 4**-Validierung, **Magic-Byte-Prüfung** für alle hochgeladenen Bilder/Videos, **Timing-Safe-CSRF-Tokens**, Rate-Limits für Uploads & ZIP-Downloads sowie persistenter **`FileSessionStore`** unter `data/sessions/`.
+- **Performance & schlanker Container**: Atomare Batch-Löschung im `DataStore`, parallele `sharp`-Bildverarbeitung, natives `node:fs/promises` & `node:crypto` ohne Alt-Abhängigkeiten sowie Multi-Stage `node:24-alpine`-Docker-Image.
+- **Qualitätssicherung**: ESLint 10, Prettier 3 sowie automatisierte Unit- und HTTP-Integrationstests (`supertest`).
 
 ## Features
 
@@ -24,12 +32,14 @@ Moderne, responsive Web-App zum Sammeln, Moderieren und Teilen von Gäste-Fotos 
 
 | Ansicht | Beschreibung |
 |---|---|
-| ![Galerie](docs/screenshots/01-galerie.png) | Gäste-Galerie im Design „Botanischer Garten“ (Hellmodus): freigegebene Fotos mit Uploader-Namen, Likes, Auswahl und Download. |
-| ![Events Dark Mode](docs/screenshots/02-admin-events.png) | Admin-Übersicht im Dark Mode mit PixPool-Logo, Events, Designs und Speicherstatistik. |
+| ![Galerie](docs/screenshots/01-galerie.png) | Gäste-Galerie im Design „Botanischer Garten“ (Hellmodus, `v2.0.0`): freigegebene Fotos mit Uploader-Namen, Likes, Auswahl und Download. |
+| ![Events Dark Mode](docs/screenshots/02-admin-events.png) | Admin-Übersicht im Dark Mode (`v2.0.0`) mit PixPool-Logo, Event-Karten, Designs und Speicherstatistik. |
 | ![Event mit QR-Code & NFC](docs/screenshots/03-admin-event-qr.png) | Event bearbeiten: Gast-Link, NFC-Tag-Erstellung, QR-Code, Druckansicht, ZIP-Download und Sicherung. |
-| ![QR-Code Druckansicht](docs/screenshots/04-admin-druckansicht.png) | Druckansicht im Event-Design (Tischkarten zum Falten, DIN A4, DIN A5, A6 oder Visitenkarten). |
-| ![Einstellungen](docs/screenshots/05-admin-einstellungen.png) | Globale Einstellungen: Basis-URL sowie Upload-Limits für Bildgröße, Videogröße und maximale Dateianzahl. |
-| ![Galerie Dark Mode](docs/screenshots/06-galerie-darkmode.png) | Gäste-Galerie im Design „Winterzauber“ mit aktiviertem Dark Mode. |
+| ![QR-Code Druckansicht](docs/screenshots/04-admin-druckansicht.png) | QR-Code-Druckansicht im Event-Design (hier Postkarten DIN A6 4× auf DIN A4; wahlweise auch DIN A4, DIN A5, gefaltete Tischkarten oder Visitenkarten). |
+| ![Einstellungen](docs/screenshots/05-admin-einstellungen.png) | Globale Einstellungen: Basis-URL sowie Upload-Limits für maximale Bildgröße, Videogröße und Dateianzahl pro Upload. |
+| ![Galerie Dark Mode](docs/screenshots/06-galerie-darkmode.png) | Gäste-Galerie im Design „Winterzauber“ mit aktiviertem Dark Mode (`v2.0.0`). |
+
+> Alle Screenshots stammen aus einer lokalen **PixPool v2.0.0**-Demo-Instanz mit erfundenen Events, Gästen und per Skript erzeugten Grafiken (keine echten Fotos oder Personen).
 
 ## Architektur & Projektstruktur
 
