@@ -155,12 +155,12 @@ const storage = multer.diskStorage({
   },
 });
 
-function createUploadMiddleware(maxImageMb, maxVideoMb) {
+function createUploadMiddleware(maxImageMb, maxVideoMb, maxFiles) {
   return multer({
     storage,
     limits: {
       fileSize: Math.max(maxImageMb, maxVideoMb) * 1024 * 1024,
-      files: 30,
+      files: maxFiles,
     },
     fileFilter: (req, file, cb) => {
       const info = classify(file.originalname);
@@ -171,11 +171,12 @@ function createUploadMiddleware(maxImageMb, maxVideoMb) {
 
 router.get('/upload', requireGuestName, async (req, res) => {
   const open = uploadWindowOpen(req.event);
-  const { maxImageMb, maxVideoMb } = await dataStore.getUploadLimits();
+  const { maxImageMb, maxVideoMb, maxFiles } = await dataStore.getUploadLimits();
   res.render('guest/upload', {
     open,
     maxImageMb,
     maxVideoMb,
+    maxFiles,
   });
 });
 
@@ -198,15 +199,19 @@ router.post(
   async (req, res, next) => {
     const limits = await dataStore.getUploadLimits();
     req.uploadLimits = limits;
-    createUploadMiddleware(limits.maxImageMb, limits.maxVideoMb).array('photos', 30)(req, res, (err) => {
+    createUploadMiddleware(limits.maxImageMb, limits.maxVideoMb, limits.maxFiles).array('photos', limits.maxFiles)(req, res, (err) => {
       if (err) {
-        const msg = err.code === 'LIMIT_FILE_SIZE'
-          ? `Eine Datei überschreitet das maximale Upload-Limit (Bilder max. ${limits.maxImageMb} MB, Videos max. ${limits.maxVideoMb} MB).`
-          : err.message;
+        let msg = err.message;
+        if (err.code === 'LIMIT_FILE_SIZE') {
+          msg = `Eine Datei überschreitet das maximale Upload-Limit (Bilder max. ${limits.maxImageMb} MB, Videos max. ${limits.maxVideoMb} MB).`;
+        } else if (err.code === 'LIMIT_FILE_COUNT') {
+          msg = `Höchstens ${limits.maxFiles} ${limits.maxFiles === 1 ? 'Datei' : 'Dateien'} pro Upload erlaubt.`;
+        }
         return res.status(400).render('guest/upload', {
           open: uploadWindowOpen(req.event),
           maxImageMb: limits.maxImageMb,
           maxVideoMb: limits.maxVideoMb,
+          maxFiles: limits.maxFiles,
           error: 'Fehler beim Hochladen: ' + msg,
         });
       }

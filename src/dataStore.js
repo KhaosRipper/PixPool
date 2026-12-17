@@ -17,6 +17,7 @@ const {
   ENV_PATH,
   MAX_UPLOAD_SIZE_IMAGE_MB,
   MAX_UPLOAD_SIZE_VIDEO_MB,
+  MAX_UPLOAD_FILES,
 } = require('./config');
 const { readJson, updateJson, invalidate } = require('./utils/jsonFile');
 
@@ -54,13 +55,14 @@ async function getUploadLimits() {
   return {
     maxImageMb: validPosInt(saved.maxImageMb) ? saved.maxImageMb : MAX_UPLOAD_SIZE_IMAGE_MB,
     maxVideoMb: validPosInt(saved.maxVideoMb) ? saved.maxVideoMb : MAX_UPLOAD_SIZE_VIDEO_MB,
+    maxFiles: validPosInt(saved.maxFiles) ? saved.maxFiles : MAX_UPLOAD_FILES,
   };
 }
 
-async function saveUploadLimits({ maxImageMb, maxVideoMb }) {
+async function saveUploadLimits({ maxImageMb, maxVideoMb, maxFiles }) {
   return updateJson(ADMIN_CONFIG_PATH, {}, (current) => ({
     ...(current || {}),
-    uploadLimits: { maxImageMb, maxVideoMb },
+    uploadLimits: { maxImageMb, maxVideoMb, maxFiles },
     uploadLimitsUpdatedAt: new Date().toISOString(),
   }));
 }

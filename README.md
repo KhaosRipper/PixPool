@@ -1,6 +1,6 @@
 <img src="pixpool-icon.png" alt="PixPool Logo" width="96">
 
-# PixPool (v1.2.0)
+# PixPool (v1.3.0)
 
 Autor: **KhaosRipper** · Repository: https://github.com/KhaosRipper/PixPool
 
@@ -19,8 +19,8 @@ Moderne, responsive Web-App zum Sammeln und Teilen von Gaeste-Fotos bei Feiern
 - Admin-Dashboard: Events anlegen/bearbeiten/loeschen, QR-Code, NFC-Tag (Web NFC & `.ndef`-Export) + Link pro Event
 - Globale Admin-Einstellungen (`/admin/einstellungen`): Basis-URL/Domain aendern
   (Hinweis auf noetigen manuellen Neustart), Admin-Passwort aendern sowie
-  maximale Upload-Groessen fuer Fotos und Videos anpassen (wirkt sofort, kein
-  Neustart noetig)
+  maximale Upload-Groessen (Fotos/Videos) und maximale Dateianzahl pro Upload
+  anpassen (wirkt sofort, kein Neustart noetig)
 - 14 Design-Templates (alle mit Hell- und Dark-Mode), pro Event waehlbar:
   Elegante Hochzeit, Froehliche Geburtstagsparty, Firmenevent, Modern &
   Minimalistisch, Rustikales Fest, Bunte Party, Bordeaux & Gold, Petrol &
@@ -123,6 +123,7 @@ und Backups persistent.
 | `BASE_URL` | ja fuer QR-Codes | Oeffentliche URL der App (z.B. `https://fotos.example.com`), wird zur Generierung der QR-Codes/Gast-Links verwendet. Aenderbar ueber `/admin/einstellungen`; erfordert danach einen manuellen Container-Neustart (`docker compose restart`), damit neue QR-Codes die neue Domain verwenden. |
 | `MAX_UPLOAD_SIZE_IMAGE` | nein (20) | Standard-Maximalgroesse fuer Bilder in MB (im Admin-Bereich ueberschreibbar) |
 | `MAX_UPLOAD_SIZE_VIDEO` | nein (100) | Standard-Maximalgroesse fuer Videos in MB (im Admin-Bereich ueberschreibbar) |
+| `MAX_UPLOAD_FILES` | nein (30) | Standard-Maximalanzahl an Dateien pro Upload (im Admin-Bereich ueberschreibbar) |
 | `TRUST_PROXY` | nein | Auf `true` setzen, wenn die App hinter einem Reverse Proxy laeuft |
 
 Zugangsdaten stehen ausschliesslich in `.env` (nie in `docker-compose.yml` oder
@@ -136,7 +137,7 @@ steht).
 Im Admin-Bereich unter **Einstellungen** (`/admin/einstellungen`, Menuepunkt im
 Dashboard):
 
-- **Upload-Größenlimits**: Maximale Dateigröße für Fotos (1–500 MB) und Videos (1–2048 MB) direkt festlegen. Wird in `data/admin-config.json` gespeichert und wirkt sofort ohne Neustart (Standardwerte beim Erststart aus `MAX_UPLOAD_SIZE_IMAGE` / `MAX_UPLOAD_SIZE_VIDEO`).
+- **Upload-Limits**: Maximale Dateigröße für Fotos (1–500 MB), Videos (1–2048 MB) sowie maximale Dateianzahl pro Upload (1–200) direkt festlegen. Wird in `data/admin-config.json` gespeichert und wirkt sofort ohne Neustart (Standardwerte beim Erststart aus `MAX_UPLOAD_SIZE_IMAGE`, `MAX_UPLOAD_SIZE_VIDEO`, `MAX_UPLOAD_FILES`).
 - **Admin-Passwort aendern**: aktuelles Passwort bestaetigen, neues Passwort
   (mind. 8 Zeichen) zweimal eingeben. Wird sofort wirksam, kein Neustart
   noetig. Beim allerersten Start der App wird automatisch das bestehende

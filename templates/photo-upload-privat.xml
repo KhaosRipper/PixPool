@@ -22,4 +22,5 @@
   <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Gruppen-ID der Daten" Type="Variable" Display="advanced" Required="false" Mask="false">100</Config>
   <Config Name="MAX_UPLOAD_SIZE_IMAGE" Target="MAX_UPLOAD_SIZE_IMAGE" Default="20" Mode="" Description="Standardlimit für Bild-Uploads in MB (im Admin-Bereich anpassbar)" Type="Variable" Display="advanced" Required="false" Mask="false">20</Config>
   <Config Name="MAX_UPLOAD_SIZE_VIDEO" Target="MAX_UPLOAD_SIZE_VIDEO" Default="100" Mode="" Description="Standardlimit für Video-Uploads in MB (im Admin-Bereich anpassbar)" Type="Variable" Display="advanced" Required="false" Mask="false">100</Config>
+  <Config Name="MAX_UPLOAD_FILES" Target="MAX_UPLOAD_FILES" Default="30" Mode="" Description="Standardlimit für maximale Dateien pro Upload (im Admin-Bereich anpassbar)" Type="Variable" Display="advanced" Required="false" Mask="false">30</Config>
 </Container>

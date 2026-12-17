@@ -41,7 +41,8 @@ module.exports = {
 
   MAX_UPLOAD_SIZE_IMAGE_MB: parseInt(process.env.MAX_UPLOAD_SIZE_IMAGE, 10) || 20,
   MAX_UPLOAD_SIZE_VIDEO_MB: parseInt(process.env.MAX_UPLOAD_SIZE_VIDEO, 10) || 100,
-  UPLOAD_LIMITS_BOUNDS: { imageMin: 1, imageMax: 500, videoMin: 1, videoMax: 2048 },
+  MAX_UPLOAD_FILES: parseInt(process.env.MAX_UPLOAD_FILES, 10) || 30,
+  UPLOAD_LIMITS_BOUNDS: { imageMin: 1, imageMax: 500, videoMin: 1, videoMax: 2048, filesMin: 1, filesMax: 200 },
 
   TEMPLATES: [
     { id: 'elegant-wedding', label: 'Elegante Hochzeit' },

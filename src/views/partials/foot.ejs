@@ -1,5 +1,6 @@
-<footer class="app-footer">PixPool v<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '1.2.0' %> · by KhaosRipper</footer>
+<% const _v = typeof APP_VERSION !== 'undefined' ? APP_VERSION : '1.3.0'; %>
+<footer class="app-footer">PixPool v<%= _v %> · by KhaosRipper</footer>
 <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Farbschema umschalten" title="Hell-/Dunkelmodus umschalten"></button>
-<script src="/js/theme.js"></script>
+<script src="/js/theme.js?v=<%= _v %>"></script>
 </body>
 </html>

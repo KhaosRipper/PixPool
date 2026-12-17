@@ -68,7 +68,7 @@ router.get('/', async (req, res) => {
 // ---------- Globale Einstellungen ----------
 
 async function renderSettings(res, overrides = {}) {
-  const { maxImageMb, maxVideoMb } = await dataStore.getUploadLimits();
+  const { maxImageMb, maxVideoMb, maxFiles } = await dataStore.getUploadLimits();
   res.render('admin/settings', {
     baseUrl: config.BASE_URL,
     domainError: null,
@@ -77,6 +77,7 @@ async function renderSettings(res, overrides = {}) {
     passwordSuccess: false,
     maxImageMb,
     maxVideoMb,
+    maxFiles,
     uploadError: null,
     uploadSuccess: false,
     ...overrides,
@@ -127,6 +128,7 @@ router.post('/einstellungen/uploads', settingsLimiter, csrf.verifyToken, async (
   const bounds = config.UPLOAD_LIMITS_BOUNDS;
   const maxImageMb = Number(req.body.maxImageMb);
   const maxVideoMb = Number(req.body.maxVideoMb);
+  const maxFiles = Number(req.body.maxFiles);
 
   if (
     !Number.isInteger(maxImageMb) ||
@@ -134,17 +136,21 @@ router.post('/einstellungen/uploads', settingsLimiter, csrf.verifyToken, async (
     maxImageMb > bounds.imageMax ||
     !Number.isInteger(maxVideoMb) ||
     maxVideoMb < bounds.videoMin ||
-    maxVideoMb > bounds.videoMax
+    maxVideoMb > bounds.videoMax ||
+    !Number.isInteger(maxFiles) ||
+    maxFiles < bounds.filesMin ||
+    maxFiles > bounds.filesMax
   ) {
     return renderSettings(res, {
       maxImageMb: req.body.maxImageMb,
       maxVideoMb: req.body.maxVideoMb,
-      uploadError: `Bitte gültige Ganzzahlen eingeben (Bilder: ${bounds.imageMin}–${bounds.imageMax} MB, Videos: ${bounds.videoMin}–${bounds.videoMax} MB).`,
+      maxFiles: req.body.maxFiles,
+      uploadError: `Bitte gültige Ganzzahlen eingeben (Bilder: ${bounds.imageMin}–${bounds.imageMax} MB, Videos: ${bounds.videoMin}–${bounds.videoMax} MB, Dateien: ${bounds.filesMin}–${bounds.filesMax}).`,
     });
   }
 
-  await dataStore.saveUploadLimits({ maxImageMb, maxVideoMb });
-  await renderSettings(res, { maxImageMb, maxVideoMb, uploadSuccess: true });
+  await dataStore.saveUploadLimits({ maxImageMb, maxVideoMb, maxFiles });
+  await renderSettings(res, { maxImageMb, maxVideoMb, maxFiles, uploadSuccess: true });
 });
 
 router.get('/events/new', (req, res) => {

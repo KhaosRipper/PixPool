@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0 - 2026-12-17
+
+- Cache-Busting (`?v=`) für CSS, JS und Icon-Assets ergänzt sowie feste Logo-Dimensionen (`28×28` / `64×64`) hinterlegt, damit Logo-Größe und NFC-Tag-Button nach Updates sofort ohne Browser-Hard-Refresh funktionieren.
+- Maximale Anzahl an Dateien pro Upload (`maxFiles`, 1–200) im Admin-Bereich unter **Einstellungen** (sowie über `MAX_UPLOAD_FILES`) anpassbar gemacht.
+
 ## 1.2.0 - 2026-12-17
 
 - NFC-Tag-Erstellung zusätzlich zum QR-Code hinzugefügt (direktes Beschreiben per Web NFC auf Android sowie `.ndef`-Download und Anleitung für iOS/Desktop).

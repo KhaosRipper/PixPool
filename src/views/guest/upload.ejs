@@ -23,7 +23,7 @@
             <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
           </svg>
           <p><strong>Fotos &amp; Videos hier ablegen</strong><br>oder tippen, um auszuwählen</p>
-          <p class="text-muted text-sm">Bilder bis <%= maxImageMb %> MB, Videos bis <%= maxVideoMb %> MB. Formate: JPG, PNG, WEBP, MP4, MOV (iPhone-Fotos werden automatisch als JPG übertragen). Bis zu 30 Dateien pro Upload.</p>
+          <p class="text-muted text-sm">Bilder bis <%= maxImageMb %> MB, Videos bis <%= maxVideoMb %> MB. Formate: JPG, PNG, WEBP, MP4, MOV (iPhone-Fotos werden automatisch als JPG übertragen). Bis zu <%= maxFiles %> <%= maxFiles === 1 ? 'Datei' : 'Dateien' %> pro Upload.</p>
           <input type="file" id="file-input" name="photos" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" style="display:none;">
         </div>
         <p class="text-sm text-muted mt-2 mb-0" id="file-summary" aria-live="polite"></p>
@@ -38,6 +38,7 @@
 <script>
   window.MAX_IMAGE_MB = <%= maxImageMb %>;
   window.MAX_VIDEO_MB = <%= maxVideoMb %>;
+  window.MAX_FILES = <%= maxFiles %>;
 </script>
-<script src="/js/upload.js"></script>
+<script src="/js/upload.js?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '1.3.0' %>"></script>
 <%- include('../partials/foot') %>

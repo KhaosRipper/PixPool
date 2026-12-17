@@ -18,14 +18,14 @@ after(() => {
   fs.rmSync(tmpDataDir, { recursive: true, force: true });
 });
 
-test('Branding, author, and version metadata match PixPool 1.2.0 by KhaosRipper', () => {
+test('Branding, author, and version metadata match PixPool 1.3.0 by KhaosRipper', () => {
   assert.equal(pkg.name, 'pixpool');
-  assert.equal(pkg.version, '1.2.0');
+  assert.equal(pkg.version, '1.3.0');
   assert.equal(pkg.author, 'KhaosRipper');
   assert.equal(pkgLock.name, 'pixpool');
-  assert.equal(pkgLock.version, '1.2.0');
+  assert.equal(pkgLock.version, '1.3.0');
   assert.equal(pkgLock.packages[''].name, 'pixpool');
-  assert.equal(pkgLock.packages[''].version, '1.2.0');
+  assert.equal(pkgLock.packages[''].version, '1.3.0');
 });
 
 test('All 8 existing and 6 new templates exist with light and dark mode CSS', () => {
@@ -67,12 +67,13 @@ test('Upload limits default and persist without overwriting admin passwordHash',
   const defaults = await dataStore.getUploadLimits();
   assert.equal(defaults.maxImageMb, config.MAX_UPLOAD_SIZE_IMAGE_MB);
   assert.equal(defaults.maxVideoMb, config.MAX_UPLOAD_SIZE_VIDEO_MB);
+  assert.equal(defaults.maxFiles, config.MAX_UPLOAD_FILES);
 
   await dataStore.saveAdminConfig({ passwordHash: '$2a$10$examplehashvalue' });
-  await dataStore.saveUploadLimits({ maxImageMb: 45, maxVideoMb: 250 });
+  await dataStore.saveUploadLimits({ maxImageMb: 45, maxVideoMb: 250, maxFiles: 75 });
 
   const updated = await dataStore.getUploadLimits();
-  assert.deepEqual(updated, { maxImageMb: 45, maxVideoMb: 250 });
+  assert.deepEqual(updated, { maxImageMb: 45, maxVideoMb: 250, maxFiles: 75 });
 
   const cfg = await dataStore.getAdminConfig();
   assert.equal(cfg.passwordHash, '$2a$10$examplehashvalue');
@@ -136,7 +137,7 @@ test('EJS views render without syntax errors when ejs is installed', async (t) =
 
   const settingsHtml = await render('admin/settings.ejs', {
     csrfToken: 'tok',
-    APP_VERSION: '1.2.0',
+    APP_VERSION: '1.3.0',
     baseUrl: 'http://localhost:3005',
     domainError: null,
     domainSaved: false,
@@ -144,25 +145,28 @@ test('EJS views render without syntax errors when ejs is installed', async (t) =
     passwordSuccess: false,
     maxImageMb: 35,
     maxVideoMb: 180,
+    maxFiles: 60,
     uploadError: null,
     uploadSuccess: true,
   });
   assert.match(settingsHtml, /PixPool Admin/);
-  assert.match(settingsHtml, /\/img\/pixpool-icon\.png/);
+  assert.match(settingsHtml, /\/img\/pixpool-icon\.png\?v=1\.3\.0/);
   assert.match(settingsHtml, /name="maxImageMb" value="35"/);
   assert.match(settingsHtml, /name="maxVideoMb" value="180"/);
+  assert.match(settingsHtml, /name="maxFiles" value="60"/);
   assert.match(settingsHtml, /id="theme-toggle"/);
 
   const loginHtml = await render('admin/login.ejs', {
     csrfToken: 'tok',
-    APP_VERSION: '1.2.0',
+    APP_VERSION: '1.3.0',
     error: null,
   });
-  assert.match(loginHtml, /\/img\/pixpool-icon\.png/);
+  assert.match(loginHtml, /\/img\/pixpool-icon\.png\?v=1\.3\.0/);
+  assert.match(loginHtml, /width="64" height="64"/);
 
   const formHtml = await render('admin/event-form.ejs', {
     csrfToken: 'tok',
-    APP_VERSION: '1.2.0',
+    APP_VERSION: '1.3.0',
     mode: 'create',
     templates: config.TEMPLATES,
     event: {
@@ -182,7 +186,7 @@ test('EJS views render without syntax errors when ejs is installed', async (t) =
   assert.match(formHtml, /Winterzauber/);
 
   const uploadResHtml = await render('guest/upload-result.ejs', {
-    APP_VERSION: '1.2.0',
+    APP_VERSION: '1.3.0',
     event: { id: '123', name: 'Test', template: 'winter-wonderland' },
     success: 2,
     total: 2,
@@ -192,9 +196,22 @@ test('EJS views render without syntax errors when ejs is installed', async (t) =
   assert.match(uploadResHtml, /automatisch freigegeben/);
   assert.match(uploadResHtml, /Zur Galerie/);
 
+  const uploadHtml = await render('guest/upload.ejs', {
+    csrfToken: 'tok',
+    APP_VERSION: '1.3.0',
+    event: { id: '123', name: 'Test', template: 'winter-wonderland' },
+    open: true,
+    maxImageMb: 25,
+    maxVideoMb: 150,
+    maxFiles: 50,
+  });
+  assert.match(uploadHtml, /Bis zu 50 Dateien pro Upload\./);
+  assert.match(uploadHtml, /window\.MAX_FILES = 50;/);
+  assert.match(uploadHtml, /\/js\/upload\.js\?v=1\.3\.0/);
+
   const editFormHtml = await render('admin/event-form.ejs', {
     csrfToken: 'tok',
-    APP_VERSION: '1.2.0',
+    APP_VERSION: '1.3.0',
     mode: 'edit',
     templates: config.TEMPLATES,
     guestUrl: 'https://fotos.example.com/e/123?pwd=abc',
@@ -217,6 +234,8 @@ test('EJS views render without syntax errors when ejs is installed', async (t) =
   assert.match(editFormHtml, /NFC-Tag erstellen/);
   assert.match(editFormHtml, /\/admin\/events\/123\/nfc\.ndef/);
   assert.match(editFormHtml, /NTAG213/);
+  assert.match(editFormHtml, /\/js\/admin\.js\?v=1\.3\.0/);
+  assert.match(editFormHtml, /width="28" height="28"/);
 });
 
 test('NDEF URI encoder builds valid NFC Forum records with prefix compression', () => {
