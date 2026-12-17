@@ -1,10 +1,14 @@
 # PixPool (v1.1.0)
 
-Autor: **KhaosRipper**
+Autor: **KhaosRipper** · Repository: https://github.com/KhaosRipper/PixPool
 
 Moderne, responsive Web-App zum Sammeln und Teilen von Gaeste-Fotos bei Feiern
 (Hochzeit, Geburtstag, Firmenevent, ...). Multi-Event-faehig, JSON-basiert
 (keine SQL-Datenbank), Docker-deploybar.
+
+> **Hinweis & Danksagung (Fork):**  
+> **PixPool** ist ein Fork des großartigen Projekts [EventSnap (`Homelab-Solutions/photo-upload-privat`)](https://github.com/Homelab-Solutions/photo-upload-privat) von **Andreas (Malorley)**.  
+> Vielen Dank an den ursprünglichen Autor für die hervorragende Basis! Dieses Repository wurde auf meine eigenen Bedürfnisse angepasst und u. a. um konfigurierbare Foto-/Video-Upload-Limits im Admin-Bereich, automatische Event-Freigabe, Dark Mode sowie 6 zusätzliche Design-Templates erweitert.
 
 ![Galerie](docs/screenshots/01-galerie.png)
 
@@ -41,7 +45,7 @@ Moderne, responsive Web-App zum Sammeln und Teilen von Gaeste-Fotos bei Feiern
 | ![Gast-Ansichten mobil](docs/screenshots/05-gast-mobil.png) | Gast auf dem Handy: Event-Passwort, Auswahl „Hochladen“ oder „Galerie“, Upload-Seite. |
 | ![Galerie Geburtstag](docs/screenshots/06-galerie-geburtstag.png) | Galerie im Design „Fröhliche Geburtstagsparty“. |
 
-Die Screenshots zeigen eine eigens angelegte Demo-Instanz mit erfundenen Events und Gästen. Die Bilder in den Galerien sind selbst erzeugte Grafiken (per Skript gezeichnet: Ballons, Torten, Lichterketten, Landschaften), keine Fotos und keine Personen. Fremde Logos kommen nicht vor.
+Die Screenshots stammen aus der Demo-Instanz des Ursprungsprojekts (mit erfundenen Events, Gästen und selbst erzeugten Grafiken) und zeigen die Grundoberfläche von PixPool.
 
 ## Bedienung
 
@@ -55,8 +59,8 @@ Die Screenshots zeigen eine eigens angelegte Demo-Instanz mit erfundenen Events 
 ## Fehlersuche
 
 - QR-Code zeigt falsche Adresse: `BASE_URL` unter Einstellungen setzen und `docker compose restart` ausführen.
-- Gäste sehen keine Fotos: Uploads müssen erst freigegeben werden; Sichtbarkeits-Zeitfenster des Events prüfen.
-- Upload wird abgelehnt: erlaubte Formate JPG, PNG, HEIC, WEBP, MP4, MOV und Größenlimits (`MAX_UPLOAD_SIZE_IMAGE/VIDEO`) beachten.
+- Gäste sehen keine Fotos: Uploads müssen erst freigegeben werden (oder pro Event **automatisch freigeben** aktivieren); Sichtbarkeits-Zeitfenster des Events prüfen.
+- Upload wird abgelehnt: erlaubte Formate JPG, PNG, HEIC, WEBP, MP4, MOV und die im Admin-Bereich unter **Einstellungen** (bzw. per `MAX_UPLOAD_SIZE_IMAGE/VIDEO`) gesetzten Größenlimits beachten. Bei großen Videos hinter einem Reverse Proxy ggf. auch `client_max_body_size` (z. B. in Nginx) erhöhen.
 - Hinter einem Reverse Proxy: `TRUST_PROXY=true` setzen.
 
 ## Architektur
@@ -73,7 +77,7 @@ pro Event unter `data/events/{id}/`. Die Passwort-Hashing-Logik selbst liegt in
 
 ```
 data/
-  admin-config.json     Globale Admin-Konfiguration (u.a. gehashtes Admin-Passwort)
+  admin-config.json     Globale Admin-Konfiguration (u.a. gehashtes Admin-Passwort, Upload-Größenlimits)
   events/{event-id}/
     config.json        Event-Settings
     metadata.json       Foto-Metadaten (Uploader, Zeitstempel, Status, Likes)
@@ -85,7 +89,7 @@ data/
 Das Admin-Passwort wird ausschliesslich in `data/admin-config.json` verwaltet
 (bcrypt-Hash, ueber `src/adminAuth.js` + `src/dataStore.js`). `ADMIN_PASSWORD`
 in der `.env` wird nur beim allerersten Start gelesen, um diese Datei einmalig
-zu erzeugen (Migration) - siehe Abschnitt "Admin-Passwort & Domain aendern".
+zu erzeugen (Migration) - siehe Abschnitt "Admin-Einstellungen (Passwort, Domain & Upload-Limits)".
 
 ## Setup (lokal ohne Docker)
 
@@ -125,11 +129,12 @@ selbst liegt nach der Erstmigration nicht mehr in `.env`, sondern gehasht in
 `data/admin-config.json` (ebenfalls nicht in Git, da `data/` in `.gitignore`
 steht).
 
-## Admin-Passwort & Domain aendern
+## Admin-Einstellungen (Passwort, Domain & Upload-Limits)
 
 Im Admin-Bereich unter **Einstellungen** (`/admin/einstellungen`, Menuepunkt im
 Dashboard):
 
+- **Upload-Größenlimits**: Maximale Dateigröße für Fotos (1–500 MB) und Videos (1–2048 MB) direkt festlegen. Wird in `data/admin-config.json` gespeichert und wirkt sofort ohne Neustart (Standardwerte beim Erststart aus `MAX_UPLOAD_SIZE_IMAGE` / `MAX_UPLOAD_SIZE_VIDEO`).
 - **Admin-Passwort aendern**: aktuelles Passwort bestaetigen, neues Passwort
   (mind. 8 Zeichen) zweimal eingeben. Wird sofort wirksam, kein Neustart
   noetig. Beim allerersten Start der App wird automatisch das bestehende
@@ -181,7 +186,7 @@ Backups werden nicht automatisch geloescht/rotiert – bei Bedarf manuell im
 
 ## Download
 
-Über **Code → Download ZIP** oder unter **Releases** auf GitHub.
+Über `git clone https://github.com/KhaosRipper/PixPool.git`, **Code → Download ZIP** oder unter **Releases** auf https://github.com/KhaosRipper/PixPool.
 
 ## Lizenz
 
@@ -193,11 +198,14 @@ MIT-Lizenz, siehe die Datei `LICENSE` im Projekt.
 
 PixPool collects guest photos at events: share a QR code, guests upload from their phones, you moderate (or auto-approve), everyone browses the gallery in light or dark mode. JSON-based (no SQL database), runs with `docker compose up -d --build` (port 3005).
 
+*Credits:* PixPool is a customized fork of [EventSnap (`Homelab-Solutions/photo-upload-privat`)](https://github.com/Homelab-Solutions/photo-upload-privat) by **Andreas (Malorley)** — many thanks for creating the original foundation!
+
 ## Container-Image und Unraid
 
-Image: `ghcr.io/khaosripper/pixpool`, Daten unter `/app/data`, Unraid-Vorlage: `templates/photo-upload-privat.xml`.
+Image: `ghcr.io/khaosripper/pixpool:latest`, Projekt: https://github.com/KhaosRipper/PixPool, Daten unter `/app/data`, Unraid-Vorlage: `templates/photo-upload-privat.xml`.
 `ADMIN_PASSWORD` ist beim ersten Start erforderlich, `BASE_URL` muss die Adresse für die Gäste sein.
 
-## Autor
+## Danksagung & Autor
 
-KhaosRipper
+- **Ursprungsprojekt & Dank:** Besonderer Dank an **Andreas (Malorley)** / [Homelab-Solutions](https://github.com/Homelab-Solutions/photo-upload-privat) für das ursprüngliche Projekt *EventSnap*, auf dem PixPool basiert.
+- **Fork & Anpassungen (PixPool):** **KhaosRipper**
