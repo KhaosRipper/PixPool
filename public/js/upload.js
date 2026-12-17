@@ -23,7 +23,9 @@
   }
 
   function formatSize(bytes) {
-    return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return bytes >= 1048576
+      ? `${(bytes / 1048576).toFixed(1)} MB`
+      : `${Math.max(1, Math.round(bytes / 1024))} KB`;
   }
 
   function showErrors(list) {
@@ -102,7 +104,12 @@
         rejected.push(`${file.name}: zu groß (max. ${limit} MB).`);
         continue;
       }
-      if (currentFiles.some((f) => f.name === file.name && f.size === file.size && f.lastModified === file.lastModified)) {
+      if (
+        currentFiles.some(
+          (f) =>
+            f.name === file.name && f.size === file.size && f.lastModified === file.lastModified
+        )
+      ) {
         continue; // schon in der Auswahl
       }
       if (currentFiles.length >= MAX_FILES) {
@@ -189,7 +196,10 @@
       document.write(xhr.responseText);
       document.close();
     };
-    xhr.onerror = () => finishWithError('Upload fehlgeschlagen (Verbindung unterbrochen). Deine Auswahl ist noch da – bitte erneut versuchen.');
+    xhr.onerror = () =>
+      finishWithError(
+        'Upload fehlgeschlagen (Verbindung unterbrochen). Deine Auswahl ist noch da – bitte erneut versuchen.'
+      );
     xhr.ontimeout = xhr.onerror;
     xhr.send(formData);
   });

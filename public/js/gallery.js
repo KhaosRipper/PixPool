@@ -82,7 +82,9 @@
       if (img.complete) done();
     });
     grid.querySelectorAll('video').forEach((v) => {
-      v.addEventListener('loadedmetadata', () => v.closest('.photo-tile')?.classList.remove('skeleton'));
+      v.addEventListener('loadedmetadata', () =>
+        v.closest('.photo-tile')?.classList.remove('skeleton')
+      );
     });
 
     grid.querySelectorAll('.select-check').forEach((cb) => {
@@ -144,7 +146,13 @@
 
   // Wischen auf dem Handy
   let touchX = null;
-  lightbox?.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+  lightbox?.addEventListener(
+    'touchstart',
+    (e) => {
+      touchX = e.touches[0].clientX;
+    },
+    { passive: true }
+  );
   lightbox?.addEventListener('touchend', (e) => {
     if (touchX === null) return;
     const dx = e.changedTouches[0].clientX - touchX;
@@ -154,7 +162,9 @@
 
   clearBtn?.addEventListener('click', () => {
     selected.clear();
-    grid?.querySelectorAll('.select-check').forEach((cb) => { cb.checked = false; });
+    grid?.querySelectorAll('.select-check').forEach((cb) => {
+      cb.checked = false;
+    });
     updateSelectionUI();
   });
 

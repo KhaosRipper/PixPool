@@ -28,7 +28,9 @@
         }
         btn.textContent = 'Markiert – Strg+C';
       }
-      setTimeout(() => { btn.textContent = original; }, 2000);
+      setTimeout(() => {
+        btn.textContent = original;
+      }, 2000);
     });
   }
   attachCopyHandler(document.getElementById('copy-link'));
@@ -134,9 +136,12 @@
 
   form.querySelectorAll('.select-all-guest').forEach((master) => {
     master.addEventListener('change', () => {
-      master.closest('.guest-group').querySelectorAll('.photo-checkbox').forEach((cb) => {
-        if (isVisible(cb)) cb.checked = master.checked;
-      });
+      master
+        .closest('.guest-group')
+        .querySelectorAll('.photo-checkbox')
+        .forEach((cb) => {
+          if (isVisible(cb)) cb.checked = master.checked;
+        });
       updateCount();
     });
   });
@@ -162,7 +167,9 @@
   document.getElementById('select-visible')?.addEventListener('click', () => {
     const visible = boxes().filter(isVisible);
     const allOn = visible.length > 0 && visible.every((cb) => cb.checked);
-    visible.forEach((cb) => { cb.checked = !allOn; });
+    visible.forEach((cb) => {
+      cb.checked = !allOn;
+    });
     updateCount();
   });
 

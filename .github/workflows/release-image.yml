@@ -1,8 +1,3 @@
-# AppFactory - Image-Vorlage: Release-Workflow (wird im Projekt zu ".github/workflows/release-image.yml").
-# Startet NUR beim Push eines Versions-Tags vMAJOR.MINOR.PATCH, nie bei Pull Requests oder Branch-Pushes. Das Setzen des Tags ist die
-# Freigabe der Veroeffentlichung: nur geprueften Commit taggen. Platzhalter (Kleinschreibung): khaosripper = GitHub-Konto,
-# pixpool = Projekt-Slug (= Repository-Name). Rechte laut GitHub-Dokumentation: contents lesen,
-# packages schreiben (alle nicht genannten Rechte sind dann "none"). Plattform vorerst nur linux/amd64.
 name: release-image
 
 on:
@@ -67,17 +62,16 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
-          # ghcr.io lehnt das erste Hochladen eines Pakets gelegentlich mit "denied" ab; deshalb bis zu drei Versuche.
-          hochladen() {
-            for versuch in 1 2 3; do
+          upload_image() {
+            for attempt in 1 2 3; do
               docker push "$1" && return 0
-              echo "Hochladen fehlgeschlagen (Versuch $versuch von 3)."
-              [ "$versuch" -lt 3 ] && sleep 30
+              echo "Hochladen fehlgeschlagen (Versuch $attempt von 3)."
+              [ "$attempt" -lt 3 ] && sleep 30
             done
             return 1
           }
-          hochladen "$IMAGE:$TAG"
-          hochladen "$IMAGE:latest"
+          upload_image "$IMAGE:$TAG"
+          upload_image "$IMAGE:latest"
           digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$TAG")
           {
             echo "### Image veroeffentlicht"
