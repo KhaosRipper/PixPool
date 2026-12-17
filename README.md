@@ -1,4 +1,6 @@
-# PixPool (v1.1.0)
+<img src="pixpool-icon.png" alt="PixPool Logo" width="96">
+
+# PixPool (v1.2.0)
 
 Autor: **KhaosRipper** · Repository: https://github.com/KhaosRipper/PixPool
 
@@ -14,7 +16,7 @@ Moderne, responsive Web-App zum Sammeln und Teilen von Gaeste-Fotos bei Feiern
 
 ## Features
 
-- Admin-Dashboard: Events anlegen/bearbeiten/loeschen, QR-Code + Link pro Event
+- Admin-Dashboard: Events anlegen/bearbeiten/loeschen, QR-Code, NFC-Tag (Web NFC & `.ndef`-Export) + Link pro Event
 - Globale Admin-Einstellungen (`/admin/einstellungen`): Basis-URL/Domain aendern
   (Hinweis auf noetigen manuellen Neustart), Admin-Passwort aendern sowie
   maximale Upload-Groessen fuer Fotos und Videos anpassen (wirkt sofort, kein
@@ -51,7 +53,7 @@ Die Screenshots stammen aus der Demo-Instanz des Ursprungsprojekts (mit erfunden
 
 1. Unter `/admin` mit dem Admin-Passwort anmelden.
 2. **Neues Event**: Name, Design-Template und Einmalpasswort für Gäste festlegen, optional automatische Freigabe, Zeitfenster und Backup.
-3. Auf der Event-Seite Link oder QR-Code an die Gäste geben.
+3. Auf der Event-Seite Link, QR-Code oder NFC-Tag (direkt per Android/Web NFC beschreiben oder als `.ndef`-Datei herunterladen) an die Gäste geben.
 4. Gäste öffnen den Link, geben ihren Namen an, wählen **Fotos hochladen** und senden ihre Dateien.
 5. Unter **Fotos moderieren** Uploads auswählen und **Freigeben**, **Ablehnen** oder **Löschen** (bei aktivierter automatischer Freigabe erscheinen neue Uploads sofort in der Galerie).
 6. Freigegebene Fotos erscheinen in der Galerie; Gäste liken und laden herunter. Admin: **Alle Fotos als ZIP**.

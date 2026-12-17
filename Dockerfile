@@ -2,7 +2,7 @@ FROM mirror.gcr.io/library/node:22-alpine
 LABEL org.opencontainers.image.source="https://github.com/KhaosRipper/PixPool"
 LABEL org.opencontainers.image.title="PixPool"
 LABEL org.opencontainers.image.authors="KhaosRipper"
-LABEL org.opencontainers.image.version="1.1.0"
+LABEL org.opencontainers.image.version="1.2.0"
 
 # sharp benoetigt vips zur Laufzeit
 RUN apk add --no-cache vips su-exec

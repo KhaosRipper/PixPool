@@ -9,6 +9,7 @@ const { requireAdmin, validateId } = require('../middleware/auth');
 const { loginLimiter, settingsLimiter } = require('../middleware/rateLimit');
 const { streamZip } = require('../utils/zip');
 const { eventQrDataUrl, eventUrl } = require('../utils/qr');
+const { buildNdefUriRecord, getNfcInfo } = require('../utils/nfc');
 const backupScheduler = require('../backupScheduler');
 const config = require('../config');
 const { TEMPLATES } = config;
@@ -173,15 +174,28 @@ router.get('/events/:id', async (req, res) => {
   const event = await dataStore.getEvent(req.params.id);
   if (!event) return res.status(404).render('error', { title: 'Nicht gefunden', message: 'Event existiert nicht.' });
   const stats = await dataStore.getEventStats(event.id);
+  const guestUrl = eventUrl(event.id, event.password);
   const qr = await eventQrDataUrl(event.id, event.password);
+  const nfcInfo = getNfcInfo(guestUrl);
   res.render('admin/event-form', {
     mode: 'edit',
     event,
     templates: TEMPLATES,
     stats,
     qr,
-    guestUrl: eventUrl(event.id, event.password),
+    guestUrl,
+    nfcInfo,
   });
+});
+
+router.get('/events/:id/nfc.ndef', async (req, res) => {
+  const event = await dataStore.getEvent(req.params.id);
+  if (!event) return res.status(404).render('error', { title: 'Nicht gefunden', message: 'Event existiert nicht.' });
+  const ndefBuffer = buildNdefUriRecord(eventUrl(event.id, event.password));
+  res.setHeader('Content-Type', 'application/vnd.nfc.ndef');
+  res.setHeader('Content-Disposition', 'attachment; filename="pixpool-nfc.ndef"');
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(ndefBuffer);
 });
 
 router.post('/events/:id', csrf.verifyToken, async (req, res) => {

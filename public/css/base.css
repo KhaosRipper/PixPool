@@ -210,7 +210,9 @@ input:focus, select:focus, textarea:focus {
   z-index: 10;
 }
 .navbar .container { display: flex; align-items: center; justify-content: space-between; }
-.navbar .brand { font-weight: 800; font-size: 1.2rem; }
+.navbar .brand { font-weight: 800; font-size: 1.2rem; display: inline-flex; align-items: center; gap: 8px; }
+.brand-logo { width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0; }
+.login-logo { width: 64px; height: 64px; border-radius: 16px; display: block; margin: 0 auto 12px; }
 
 .event-grid {
   display: grid;

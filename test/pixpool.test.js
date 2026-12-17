@@ -10,6 +10,7 @@ process.env.SESSION_SECRET = 'test-session-secret-at-least-32-chars';
 
 const config = require('../src/config');
 const dataStore = require('../src/dataStore');
+const { buildNdefUriRecord, getNfcInfo } = require('../src/utils/nfc');
 const pkg = require('../package.json');
 const pkgLock = require('../package-lock.json');
 
@@ -17,14 +18,14 @@ after(() => {
   fs.rmSync(tmpDataDir, { recursive: true, force: true });
 });
 
-test('Branding, author, and version metadata match PixPool 1.1.0 by KhaosRipper', () => {
+test('Branding, author, and version metadata match PixPool 1.2.0 by KhaosRipper', () => {
   assert.equal(pkg.name, 'pixpool');
-  assert.equal(pkg.version, '1.1.0');
+  assert.equal(pkg.version, '1.2.0');
   assert.equal(pkg.author, 'KhaosRipper');
   assert.equal(pkgLock.name, 'pixpool');
-  assert.equal(pkgLock.version, '1.1.0');
+  assert.equal(pkgLock.version, '1.2.0');
   assert.equal(pkgLock.packages[''].name, 'pixpool');
-  assert.equal(pkgLock.packages[''].version, '1.1.0');
+  assert.equal(pkgLock.packages[''].version, '1.2.0');
 });
 
 test('All 8 existing and 6 new templates exist with light and dark mode CSS', () => {
@@ -135,7 +136,7 @@ test('EJS views render without syntax errors when ejs is installed', async (t) =
 
   const settingsHtml = await render('admin/settings.ejs', {
     csrfToken: 'tok',
-    APP_VERSION: '1.1.0',
+    APP_VERSION: '1.2.0',
     baseUrl: 'http://localhost:3005',
     domainError: null,
     domainSaved: false,
@@ -147,13 +148,21 @@ test('EJS views render without syntax errors when ejs is installed', async (t) =
     uploadSuccess: true,
   });
   assert.match(settingsHtml, /PixPool Admin/);
+  assert.match(settingsHtml, /\/img\/pixpool-icon\.png/);
   assert.match(settingsHtml, /name="maxImageMb" value="35"/);
   assert.match(settingsHtml, /name="maxVideoMb" value="180"/);
   assert.match(settingsHtml, /id="theme-toggle"/);
 
+  const loginHtml = await render('admin/login.ejs', {
+    csrfToken: 'tok',
+    APP_VERSION: '1.2.0',
+    error: null,
+  });
+  assert.match(loginHtml, /\/img\/pixpool-icon\.png/);
+
   const formHtml = await render('admin/event-form.ejs', {
     csrfToken: 'tok',
-    APP_VERSION: '1.1.0',
+    APP_VERSION: '1.2.0',
     mode: 'create',
     templates: config.TEMPLATES,
     event: {
@@ -173,7 +182,7 @@ test('EJS views render without syntax errors when ejs is installed', async (t) =
   assert.match(formHtml, /Winterzauber/);
 
   const uploadResHtml = await render('guest/upload-result.ejs', {
-    APP_VERSION: '1.1.0',
+    APP_VERSION: '1.2.0',
     event: { id: '123', name: 'Test', template: 'winter-wonderland' },
     success: 2,
     total: 2,
@@ -182,4 +191,66 @@ test('EJS views render without syntax errors when ejs is installed', async (t) =
   });
   assert.match(uploadResHtml, /automatisch freigegeben/);
   assert.match(uploadResHtml, /Zur Galerie/);
+
+  const editFormHtml = await render('admin/event-form.ejs', {
+    csrfToken: 'tok',
+    APP_VERSION: '1.2.0',
+    mode: 'edit',
+    templates: config.TEMPLATES,
+    guestUrl: 'https://fotos.example.com/e/123?pwd=abc',
+    qr: 'data:image/png;base64,AA==',
+    nfcInfo: getNfcInfo('https://fotos.example.com/e/123?pwd=abc'),
+    stats: { totalUploads: 3, approved: 2, pending: 1, guestCount: 1, totalBytes: 1024 },
+    event: {
+      id: '123',
+      name: 'Testparty',
+      template: 'neon-club',
+      password: 'abc',
+      uploadWindow: { start: '', end: '' },
+      visibilityWindow: { start: '', end: '' },
+      showUploaderNames: false,
+      autoApprove: true,
+      archived: false,
+      backup: { enabled: false, intervalHours: 24 },
+    },
+  });
+  assert.match(editFormHtml, /NFC-Tag erstellen/);
+  assert.match(editFormHtml, /\/admin\/events\/123\/nfc\.ndef/);
+  assert.match(editFormHtml, /NTAG213/);
+});
+
+test('NDEF URI encoder builds valid NFC Forum records with prefix compression', () => {
+  const httpsRec = buildNdefUriRecord('https://pixpool.example.com/e/1?pwd=abc');
+  assert.equal(httpsRec[0], 0xd1);
+  assert.equal(httpsRec[1], 0x01);
+  assert.equal(httpsRec[3], 0x55); // 'U'
+  assert.equal(httpsRec[4], 0x04); // https://
+  assert.equal(httpsRec.subarray(5).toString('utf8'), 'pixpool.example.com/e/1?pwd=abc');
+  assert.equal(httpsRec[2], httpsRec.length - 4);
+
+  assert.equal(buildNdefUriRecord('https://www.example.com/x')[4], 0x02);
+  assert.equal(buildNdefUriRecord('http://www.example.com/x')[4], 0x01);
+  assert.equal(buildNdefUriRecord('http://localhost:3005/e/1')[4], 0x03);
+  assert.equal(buildNdefUriRecord('custom://host/path')[4], 0x00);
+
+  const longUrl = 'https://example.com/' + 'a'.repeat(270);
+  const longRec = buildNdefUriRecord(longUrl);
+  assert.equal(longRec[0], 0xc1); // SR=0
+  assert.equal(longRec[1], 0x01);
+  assert.equal(longRec.readUInt32BE(2), 1 + 'example.com/'.length + 270);
+  assert.equal(longRec[6], 0x55);
+
+  const info = getNfcInfo('https://example.com/e/123?pwd=abcd');
+  assert.equal(info.chipHint, 'NTAG213 / 215 / 216');
+  assert.ok(info.byteLength > 0 && info.byteLength <= 137);
+});
+
+test('PixPool icon PNGs exist with valid PNG headers', () => {
+  const pngMagic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  for (const rel of ['pixpool-icon.png', path.join('public', 'img', 'pixpool-icon.png')]) {
+    const filePath = path.join(__dirname, '..', rel);
+    assert.ok(fs.existsSync(filePath), `Missing icon file ${rel}`);
+    const header = fs.readFileSync(filePath).subarray(0, 8);
+    assert.ok(header.equals(pngMagic), `Invalid PNG magic header for ${rel}`);
+  }
 });

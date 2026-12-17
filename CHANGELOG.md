@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 - 2026-12-17
+
+- NFC-Tag-Erstellung zusätzlich zum QR-Code hinzugefügt (direktes Beschreiben per Web NFC auf Android sowie `.ndef`-Download und Anleitung für iOS/Desktop).
+- Neues PixPool-Logo und Favicon erstellt und in Admin-Oberfläche, README und Unraid-Vorlage eingebunden.
+- README auf PixPool angepasst und Fork-Hinweis samt Danksagung an den ursprünglichen Autor ergänzt.
+
 ## 1.1.0 - 2026-12-17
 
 - Umbenennung zu **PixPool** (Autor: KhaosRipper).

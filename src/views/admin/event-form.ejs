@@ -9,7 +9,7 @@ function toLocalInput(iso) {
 <%- include('../partials/head', { title: mode === 'create' ? 'Neues Event' : event.name }) %>
 <nav class="navbar">
   <div class="container">
-    <a class="brand" href="/admin" style="color:inherit;">PixPool Admin</a>
+    <a class="brand" href="/admin" style="color:inherit;"><img src="/img/pixpool-icon.png" alt="" class="brand-logo">PixPool Admin</a>
     <a href="/admin" class="btn btn-secondary btn-sm">Zur Übersicht</a>
   </div>
 </nav>
@@ -23,7 +23,10 @@ function toLocalInput(iso) {
         <div>
           <strong>Gast-Zugang</strong>
           <p class="text-muted text-sm mt-0" style="word-break:break-all;" id="guest-url"><%= guestUrl %></p>
-          <button type="button" class="btn btn-secondary btn-sm" id="copy-link" data-url="<%= guestUrl %>">Link kopieren</button>
+          <div class="row">
+            <button type="button" class="btn btn-secondary btn-sm" id="copy-link" data-url="<%= guestUrl %>">Link kopieren</button>
+            <button type="button" class="btn btn-outline btn-sm" id="open-nfc-modal">NFC-Tag erstellen</button>
+          </div>
         </div>
         <div class="stack" style="align-items:center;gap:6px;"><img class="qr-img" src="<%= qr %>" alt="QR-Code zum Gast-Zugang" style="width:150px;height:150px;"><a class="btn btn-outline btn-sm" href="<%= qr %>" download="pixpool-qr.png">QR-Code speichern</a></div>
       </div>
@@ -126,6 +129,36 @@ function toLocalInput(iso) {
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <button type="submit" class="btn btn-danger">Event löschen</button>
     </form>
+
+    <div class="modal-backdrop" id="nfc-modal" role="dialog" aria-modal="true" aria-labelledby="nfc-modal-title">
+      <div class="modal-box stack" style="max-width:520px;">
+        <div class="row-between">
+          <h3 class="mt-0 mb-0" id="nfc-modal-title">NFC-Tag erstellen</h3>
+          <button type="button" class="btn btn-secondary btn-sm" id="nfc-close-btn" aria-label="Schließen">&times;</button>
+        </div>
+        <p class="text-muted text-sm mb-0">Schreibt den Gast-Link (inkl. Einmalpasswort) als Standard-URL-Datensatz (NDEF) auf einen NFC-Tag, sodass Gäste ihn direkt per Smartphone antippen können.</p>
+        <div class="card-flat text-sm">
+          <div><strong>Datengröße:</strong> <%= nfcInfo.byteLength %> Bytes (Empfehlung: <%= nfcInfo.chipHint %>)</div>
+          <div class="text-muted mt-1" style="word-break:break-all;"><%= guestUrl %></div>
+        </div>
+
+        <div class="alert mb-0" id="nfc-status" aria-live="polite" hidden></div>
+
+        <div class="row">
+          <button type="button" class="btn btn-primary btn-sm" id="nfc-write-btn" data-url="<%= guestUrl %>">Jetzt auf NFC-Tag schreiben</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="nfc-cancel-btn" hidden>Abbrechen</button>
+        </div>
+
+        <div class="card-flat stack text-sm">
+          <strong>Alternative für iOS &amp; Desktop (z. B. NFC Tools)</strong>
+          <div class="row">
+            <a class="btn btn-outline btn-sm" href="/admin/events/<%= event.id %>/nfc.ndef" download="pixpool-nfc.ndef">NDEF-Datei speichern (.ndef)</a>
+            <button type="button" class="btn btn-secondary btn-sm" id="nfc-copy-url" data-url="<%= guestUrl %>">NFC-Link kopieren</button>
+          </div>
+          <p class="text-muted mb-0">In der App (z. B. <em>NFC Tools</em>) <strong>Schreiben &rarr; Datensatz hinzufügen &rarr; URL</strong> wählen und den Link einfügen oder die heruntergeladene <code>.ndef</code>-Datei schreiben.</p>
+        </div>
+      </div>
+    </div>
   <% } %>
 </div>
 <script src="/js/admin.js"></script>
