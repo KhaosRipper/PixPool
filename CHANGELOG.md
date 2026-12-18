@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.3 - 2026-12-18
+
+- **Gästebuch-Aufgaben bleiben beim Download erhalten**:
+  - **Dateiname**: Einzel-Downloads und ZIP-Dateien hängen bei vorhandener Aufgabe automatisch einen lesbaren Aufgaben-Slug an (z. B. `Timo_Mittenmueller_Sprachnachricht_-_Was_wuenschst_du_dem_Brautpaar.mp3`).
+  - **MP3/MP4-Metadaten**: `ffmpeg` schreibt Gastname (`artist`), Aufgabe (`title`) und `comment: Aufgabe: ...` als ID3v2/MP4-Tags direkt in die Datei.
+  - **ZIP-Übersichtsdatei**: Jeder Gästebuch-ZIP-Export enthält zusätzlich `00_Uebersicht_und_Aufgaben.txt` mit allen Dateinamen, Gästen, Zeitstempeln und vollständigen ungekürzten Aufgaben.
+
 ## 3.3.2 - 2026-12-18
 
 - **Gästebuch-Aufnahmen als universelles MP3 & MP4**: Eingehende Browser-Aufnahmen (`.webm`/`.weba`/`.ogg`/`.wav`) werden serverseitig per `ffmpeg` (im Docker-Image enthalten) automatisch in **MP3** (`audio/mpeg`) bzw. **MP4 H.264/AAC** (`video/mp4`) konvertiert – bestehende Altaufnahmen werden beim Download oder ZIP-Export automatisch nachkonvertiert.

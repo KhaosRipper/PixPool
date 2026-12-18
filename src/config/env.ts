@@ -12,9 +12,9 @@ function readPackageVersion(): string {
   try {
     const raw = fs.readFileSync(path.join(PROJECT_ROOT, 'package.json'), 'utf8');
     const parsed = JSON.parse(raw) as { version?: string };
-    return parsed.version ?? '3.3.2';
+    return parsed.version ?? '3.3.3';
   } catch {
-    return '3.3.2';
+    return '3.3.3';
   }
 }
 

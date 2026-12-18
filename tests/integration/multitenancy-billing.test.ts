@@ -1150,7 +1150,7 @@ test('Audio & video guestbook provides separate QR access, media upload, admin p
     .expect(200);
   assert.match(
     dlRes.headers['content-disposition'] ?? '',
-    /attachment; filename="?Tante_Erna_Sprachnachricht\./
+    /attachment; filename="?Tante_Erna_Sprachnachricht_-_Was_wuenschst_du_dem_Brautpaar/
   );
 
   const zipRes = await plusAgent

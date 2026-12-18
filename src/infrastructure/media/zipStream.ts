@@ -3,10 +3,15 @@ import { ZipArchive } from 'archiver';
 import type { Response } from 'express';
 import type { PhotoRecord } from '../../domain/types.js';
 
-export interface ZipEntry {
-  filePath: string;
-  arcName: string;
-}
+export type ZipEntry =
+  | {
+      filePath: string;
+      arcName: string;
+    }
+  | {
+      content: string | Buffer;
+      arcName: string;
+    };
 
 export function uniqueArchiveNames(
   photos: readonly PhotoRecord[]
@@ -41,7 +46,11 @@ export function streamZip(
   archive.pipe(res);
 
   for (const f of files) {
-    archive.file(f.filePath, { name: f.arcName });
+    if ('content' in f) {
+      archive.append(f.content, { name: f.arcName });
+    } else {
+      archive.file(f.filePath, { name: f.arcName });
+    }
   }
 
   return archive.finalize();

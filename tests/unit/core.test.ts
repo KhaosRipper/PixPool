@@ -21,9 +21,11 @@ import {
 } from '../../src/infrastructure/media/fileType.js';
 import {
   buildGuestbookDownloadFilename,
+  buildGuestbookMediaMetadata,
   transcodeGuestbookMedia,
 } from '../../src/infrastructure/media/guestbookTranscoder.js';
 import { getMp4MovDurationSeconds } from '../../src/infrastructure/media/videoDuration.js';
+import { BackupScheduler } from '../../src/infrastructure/scheduler.js';
 import { DataStore } from '../../src/infrastructure/storage/dataStore.js';
 import { FileSessionStore } from '../../src/infrastructure/storage/fileSessionStore.js';
 import { BruteForceGuard, formatLockoutMessage } from '../../src/middleware/bruteForce.js';
@@ -32,6 +34,7 @@ import {
   parseEventForm,
   uploadLimitsSchema,
 } from '../../src/modules/admin/admin.schemas.js';
+import { AdminService } from '../../src/modules/admin/admin.service.js';
 import { AdminAuthService } from '../../src/modules/auth/adminAuth.service.js';
 import { buildNdefUriRecord, getNfcInfo } from '../../src/shared/nfc.js';
 import { eventQrDataUrl, eventUrl, guestbookQrDataUrl, guestbookUrl } from '../../src/shared/qr.js';
@@ -52,7 +55,7 @@ after(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-test('Package metadata, LICENSE, and Unraid template match PixPool 3.3.2 by KhaosRipper', () => {
+test('Package metadata, LICENSE, and Unraid template match PixPool 3.3.3 by KhaosRipper', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(cfg.PROJECT_ROOT, 'package.json'), 'utf8')) as {
     name: string;
     version: string;
@@ -62,10 +65,10 @@ test('Package metadata, LICENSE, and Unraid template match PixPool 3.3.2 by Khao
     fs.readFileSync(path.join(cfg.PROJECT_ROOT, 'package-lock.json'), 'utf8')
   ) as { name: string; version: string };
   assert.equal(pkg.name, 'pixpool');
-  assert.equal(pkg.version, '3.3.2');
+  assert.equal(pkg.version, '3.3.3');
   assert.equal(pkg.author, 'KhaosRipper');
   assert.equal(lock.name, 'pixpool');
-  assert.equal(lock.version, '3.3.2');
+  assert.equal(lock.version, '3.3.3');
 
   const lic = fs.readFileSync(path.join(cfg.PROJECT_ROOT, 'LICENSE'), 'utf8');
   assert.match(lic, /Copyright \(c\) 2026 Andreas \(Malorley\)/);
@@ -229,9 +232,9 @@ test('FileSessionStore persists and expires sessions cleanly', async () => {
   store.stop();
 });
 
-test('EJS views compile cleanly for v3.3.2', async () => {
+test('EJS views compile cleanly for v3.3.3', async () => {
   const html = await ejs.renderFile(path.join(cfg.VIEWS_DIR, 'admin', 'event-print.ejs'), {
-    APP_VERSION: '3.3.2',
+    APP_VERSION: '3.3.3',
     event: { id: '123', name: 'Testparty', template: 'botanical-garden', password: 'abc' },
     guestUrl: 'https://fotos.example.com/e/123?pwd=abc',
     qr: 'data:image/png;base64,AA==',
@@ -239,9 +242,9 @@ test('EJS views compile cleanly for v3.3.2', async () => {
     guestbookQr: 'data:image/png;base64,BB==',
     printTarget: 'gallery',
   });
-  assert.match(html, /\/css\/print\.css\?v=3\.3\.2/);
-  assert.match(html, /\/js\/print-challenges\.js\?v=3\.3\.2/);
-  assert.match(html, /\/js\/print\.js\?v=3\.3\.2/);
+  assert.match(html, /\/css\/print\.css\?v=3\.3\.3/);
+  assert.match(html, /\/js\/print-challenges\.js\?v=3\.3\.3/);
+  assert.match(html, /\/js\/print\.js\?v=3\.3\.3/);
   assert.match(html, /id="print-occasion"/);
   assert.match(html, /id="print-target"/);
   void logger;
@@ -427,9 +430,15 @@ test('Guestbook magic bytes, plan gates, and occasion prompts validate cleanly',
       guestName: 'Max & Moritz',
       type: 'video',
       storedFilename: 'xyz.mp4',
+      promptText: 'Beschreibe das Brautpaar in genau drei Worten!',
     }),
-    'Max_Moritz_Videobotschaft.mp4'
+    'Max_Moritz_Videobotschaft_-_Beschreibe_das_Brautpaar_in_genau_drei_Worten.mp4'
   );
+  assert.deepEqual(buildGuestbookMediaMetadata('Timo', 'audio', 'Lieblingsmoment erzählen'), {
+    artist: 'Timo',
+    title: 'Lieblingsmoment erzählen',
+    comment: 'Aufgabe: Lieblingsmoment erzählen',
+  });
 
   // Wenn bereits Zielformat (.mp3), bleibt Datei unverändert; bei fehlendem ffmpeg greift sicherer Fallback
   const mp3Path = path.join(dir, 'already.mp3');
@@ -449,4 +458,35 @@ test('Guestbook magic bytes, plan gates, and occasion prompts validate cleanly',
   assert.equal(fallback.storedFilename, 'voice.webm');
   assert.equal(fallback.mimeType, 'audio/webm');
   assert.equal(fallback.transcoded, false);
+
+  // ZIP-Export enthält 00_Uebersicht_und_Aufgaben.txt mit dem vollständigen Aufgabentext
+  const zipStore = new DataStore(cfg);
+  const zipSched = new BackupScheduler(zipStore, logger);
+  const zipAdmin = new AdminService(zipStore, zipSched, cfg);
+  const ev = await zipStore.createEvent({
+    name: 'ZIP Aufgaben Test',
+    template: 'botanical-garden',
+    password: 'pwd',
+  });
+  const storedMp3 = 'entry-test.mp3';
+  fs.writeFileSync(path.join(zipStore.paths(ev.id).guestbookDir, storedMp3), Buffer.from('ID3'));
+  await zipStore.addGuestbookEntry(ev.id, {
+    guestName: 'Lisa',
+    type: 'audio',
+    mimeType: 'audio/mpeg',
+    storedFilename: storedMp3,
+    size: 3,
+    promptText: 'Welche Reise sollte das Brautpaar als Nächstes machen?',
+  });
+  const zipEntries = await zipAdmin.buildGuestbookZipEntries(ev.id, logger);
+  assert.equal(zipEntries.length, 2);
+  const manifest = zipEntries[0]!;
+  assert.equal(manifest.arcName, '00_Uebersicht_und_Aufgaben.txt');
+  assert.ok('content' in manifest);
+  const manifestText = Buffer.from(manifest.content).toString('utf8');
+  assert.match(
+    manifestText,
+    /01_Lisa_Sprachnachricht_-_Welche_Reise_sollte_das_Brautpaar_als_Naechstes_machen\.mp3/
+  );
+  assert.match(manifestText, /Welche Reise sollte das Brautpaar als Nächstes machen\?/);
 });

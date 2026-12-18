@@ -4,6 +4,7 @@ import type { EventConfig, EventStats, GuestbookEntry, PhotoRecord } from '../..
 import type { AppLogger } from '../../infrastructure/logger.js';
 import {
   buildGuestbookDownloadFilename,
+  buildGuestbookMediaMetadata,
   transcodeGuestbookMedia,
 } from '../../infrastructure/media/guestbookTranscoder.js';
 import { uniqueArchiveNames, type ZipEntry } from '../../infrastructure/media/zipStream.js';
@@ -141,7 +142,14 @@ export class AdminService {
       return entry;
     }
     const filePath = path.join(this.dataStore.paths(eventId).guestbookDir, entry.storedFilename);
-    const result = await transcodeGuestbookMedia(filePath, entry.type, entry.mimeType, logger);
+    const result = await transcodeGuestbookMedia(
+      filePath,
+      entry.type,
+      entry.mimeType,
+      logger,
+      undefined,
+      buildGuestbookMediaMetadata(entry.guestName, entry.type, entry.promptText)
+    );
     if (result.transcoded) {
       const updated = await this.dataStore.updateGuestbookEntry(eventId, entry.id, {
         storedFilename: result.storedFilename,
@@ -158,6 +166,12 @@ export class AdminService {
     const paths = this.dataStore.paths(eventId);
     const used = new Set<string>();
     const out: ZipEntry[] = [];
+    const overviewLines: string[] = [
+      'PixPool Audio- & Video-Gästebuch – Übersicht & Aufgaben',
+      '=====================================================',
+      '',
+    ];
+
     for (let idx = 0; idx < entries.length; idx += 1) {
       const ready = await this.ensureStandardGuestbookEntry(eventId, entries[idx]!, logger);
       const baseDownloadName = buildGuestbookDownloadFilename(ready);
@@ -173,6 +187,23 @@ export class AdminService {
       out.push({
         filePath: path.join(paths.guestbookDir, ready.storedFilename),
         arcName,
+      });
+
+      const kindLabel = ready.type === 'video' ? 'Videobotschaft' : 'Sprachnachricht';
+      overviewLines.push(
+        arcName,
+        `  Gast: ${ready.guestName}`,
+        `  Typ: ${kindLabel}`,
+        `  Datum: ${new Date(ready.createdAt).toLocaleString('de-DE')}`,
+        `  Aufgabe / Challenge: ${ready.promptText || 'Freie Botschaft (ohne Aufgabe)'}`,
+        ''
+      );
+    }
+
+    if (out.length > 0) {
+      out.unshift({
+        content: Buffer.from(overviewLines.join('\n'), 'utf8'),
+        arcName: '00_Uebersicht_und_Aufgaben.txt',
       });
     }
     return out;

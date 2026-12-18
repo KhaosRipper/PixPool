@@ -16,19 +16,75 @@ export interface TranscodeResult {
   transcoded: boolean;
 }
 
+export interface GuestbookMediaMetadata {
+  artist?: string;
+  title?: string;
+  comment?: string;
+}
+
 function targetSpecFor(mediaType: GuestbookMediaType): { ext: '.mp3' | '.mp4'; mimeType: string } {
   return mediaType === 'video'
     ? { ext: '.mp4', mimeType: 'video/mp4' }
     : { ext: '.mp3', mimeType: 'audio/mpeg' };
 }
 
+function sanitizeMetaValue(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const cleaned = raw.replace(/[\r\n\0]+/g, ' ').trim();
+  return cleaned ? cleaned.slice(0, 300) : null;
+}
+
+export function buildGuestbookMediaMetadata(
+  guestName: string,
+  mediaType: GuestbookMediaType,
+  promptText?: string
+): GuestbookMediaMetadata {
+  const kindLabel = mediaType === 'video' ? 'Videobotschaft' : 'Sprachnachricht';
+  const cleanPrompt = promptText?.trim();
+  return {
+    artist: guestName,
+    title: cleanPrompt || `${kindLabel} von ${guestName}`,
+    ...(cleanPrompt ? { comment: `Aufgabe: ${cleanPrompt}` } : {}),
+  };
+}
+
+function buildMetadataArgs(
+  mediaType: GuestbookMediaType,
+  metadata?: GuestbookMediaMetadata
+): string[] {
+  const args: string[] = [];
+  if (mediaType === 'audio') {
+    args.push('-id3v2_version', '3');
+  }
+  const artist = sanitizeMetaValue(metadata?.artist);
+  const title = sanitizeMetaValue(metadata?.title);
+  const comment = sanitizeMetaValue(metadata?.comment);
+  if (artist) args.push('-metadata', `artist=${artist}`);
+  if (title) args.push('-metadata', `title=${title}`);
+  if (comment) args.push('-metadata', `comment=${comment}`);
+  return args;
+}
+
 function buildFfmpegArgs(
   inputPath: string,
   outputPath: string,
-  mediaType: GuestbookMediaType
+  mediaType: GuestbookMediaType,
+  metadata?: GuestbookMediaMetadata
 ): string[] {
+  const metaArgs = buildMetadataArgs(mediaType, metadata);
   if (mediaType === 'audio') {
-    return ['-y', '-i', inputPath, '-vn', '-c:a', 'libmp3lame', '-b:a', '128k', outputPath];
+    return [
+      '-y',
+      '-i',
+      inputPath,
+      '-vn',
+      '-c:a',
+      'libmp3lame',
+      '-b:a',
+      '128k',
+      ...metaArgs,
+      outputPath,
+    ];
   }
   return [
     '-y',
@@ -48,6 +104,7 @@ function buildFfmpegArgs(
     '128k',
     '-movflags',
     '+faststart',
+    ...metaArgs,
     outputPath,
   ];
 }
@@ -57,7 +114,8 @@ export async function transcodeGuestbookMedia(
   mediaType: GuestbookMediaType,
   currentMime: string,
   logger?: AppLogger,
-  ffmpegBin = 'ffmpeg'
+  ffmpegBin = 'ffmpeg',
+  metadata?: GuestbookMediaMetadata
 ): Promise<TranscodeResult> {
   const inputStat = await fs.stat(inputPath);
   const currentExt = path.extname(inputPath).toLowerCase();
@@ -77,7 +135,7 @@ export async function transcodeGuestbookMedia(
   const outputPath = path.join(path.dirname(inputPath), outputFilename);
 
   try {
-    await execFileAsync(ffmpegBin, buildFfmpegArgs(inputPath, outputPath, mediaType), {
+    await execFileAsync(ffmpegBin, buildFfmpegArgs(inputPath, outputPath, mediaType, metadata), {
       timeout: mediaType === 'video' ? 120_000 : 60_000,
     });
     const outStat = await fs.stat(outputPath);
@@ -108,10 +166,8 @@ export async function transcodeGuestbookMedia(
   }
 }
 
-export function buildGuestbookDownloadFilename(
-  entry: Pick<GuestbookEntry, 'guestName' | 'type' | 'storedFilename'>
-): string {
-  const asciiName = entry.guestName
+export function slugifyGerman(raw: string, maxLength: number): string {
+  return raw
     .replace(/ä/g, 'ae')
     .replace(/ö/g, 'oe')
     .replace(/ü/g, 'ue')
@@ -121,10 +177,17 @@ export function buildGuestbookDownloadFilename(
     .replace(/ß/g, 'ss')
     .replace(/[^a-z0-9_-]+/gi, '_')
     .replace(/^_+|_+$/g, '')
-    .slice(0, 60);
-  const safeGuest = asciiName || 'gast';
+    .slice(0, maxLength)
+    .replace(/_+$/g, '');
+}
+
+export function buildGuestbookDownloadFilename(
+  entry: Pick<GuestbookEntry, 'guestName' | 'type' | 'storedFilename' | 'promptText'>
+): string {
+  const safeGuest = slugifyGerman(entry.guestName, 48) || 'gast';
   const kind = entry.type === 'video' ? 'Videobotschaft' : 'Sprachnachricht';
+  const promptSlug = entry.promptText ? slugifyGerman(entry.promptText, 60) : '';
   const ext =
     path.extname(entry.storedFilename).toLowerCase() || (entry.type === 'video' ? '.mp4' : '.mp3');
-  return `${safeGuest}_${kind}${ext}`;
+  return promptSlug ? `${safeGuest}_${kind}_-_${promptSlug}${ext}` : `${safeGuest}_${kind}${ext}`;
 }

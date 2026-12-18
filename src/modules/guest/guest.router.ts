@@ -13,7 +13,10 @@ import { GUESTBOOK_PROMPTS } from '../../config/guestbookPrompts.js';
 import { planSupportsGuestbookPrompts } from '../../config/plans.js';
 import type { AppLogger } from '../../infrastructure/logger.js';
 import { classifyFile, verifyGuestbookMagicBytes } from '../../infrastructure/media/fileType.js';
-import { transcodeGuestbookMedia } from '../../infrastructure/media/guestbookTranscoder.js';
+import {
+  buildGuestbookMediaMetadata,
+  transcodeGuestbookMedia,
+} from '../../infrastructure/media/guestbookTranscoder.js';
 import { streamZip } from '../../infrastructure/media/zipStream.js';
 import type { DataStore } from '../../infrastructure/storage/dataStore.js';
 import {
@@ -378,11 +381,18 @@ export function createGuestRouter(deps: GuestRouterDeps): Router {
         currentPath = nextPath;
       }
 
+      const promptsAllowed = await guestbookPromptsAllowed(event);
+      const promptText = promptsAllowed
+        ? stripControlChars(body.promptText).trim().slice(0, 240)
+        : '';
+
       const transcoded = await transcodeGuestbookMedia(
         currentPath,
         mediaType,
         magic.mimeType,
-        logger
+        logger,
+        undefined,
+        buildGuestbookMediaMetadata(guestName, mediaType, promptText || undefined)
       );
 
       const rawDuration = Number(body.durationSeconds);
@@ -390,11 +400,6 @@ export function createGuestRouter(deps: GuestRouterDeps): Router {
         Number.isFinite(rawDuration) && rawDuration > 0 && rawDuration <= 3600
           ? Math.round(rawDuration * 10) / 10
           : undefined;
-
-      const promptsAllowed = await guestbookPromptsAllowed(event);
-      const promptText = promptsAllowed
-        ? stripControlChars(body.promptText).trim().slice(0, 240)
-        : '';
 
       if (!gs.guestName) {
         gs.guestName = guestName;
