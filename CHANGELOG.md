@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.2.0 - 2026-12-18
+
+- **Foto-Challenges in der Druckansicht**: Neues Format *Foto-Challenges als Visitenkarten 85×55 mm (8× pro DIN A4)* mit 4 Anlässen (**Hochzeit**, **Geburtstag & Party**, **Firmenevent & Gala**, **Feier / Allgemein**) und je **32 unterschiedlichen Foto-Aufgaben** (insgesamt 128 Challenges), wählbarer Kartenanzahl (8–32 / 1–4 DIN-A4-Seiten), „Neu mischen“-Funktion und passender Vorauswahl nach Event-Design.
+- **Neues Logo-Farbschema für Homepage & Basis-UI**: Hell- und Dunkelmodus von [base.css](public/css/base.css) auf tiefes Ozeanblau, Petrol/Türkis (`#0f766e` / `#20b8a6`) und Amber-Akzente (`#f59e0b`) passend zum PixPool-Icon umgestellt.
+
 ## 3.1.0 - 2026-12-18
 
 - **Beispielbilder in der Landingpage-Vorschau**: Drei für das Web optimierte `600×600`-WebP-Beispielbilder (**Hochzeit**, **Geburtstag**, **Firmenevent**) unter `public/img/examples/` ersetzen die abstrakten Platzhalter-Kacheln in der Produktvorschau.

@@ -1,41 +1,43 @@
 :root {
-  --color-bg: #f6f5f3;
+  --color-bg: #f3f7f8;
   --color-surface: #ffffff;
   --color-input-bg: #ffffff;
-  --color-primary: #96691a;
+  --color-primary: #0f766e;
   --color-primary-contrast: #ffffff;
-  --color-secondary: #8a8a8a;
-  --color-text: #262220;
-  --color-text-muted: #6b6b6b;
-  --color-border: #e7e2da;
-  --color-tile-bg: #e9e6e0;
-  --color-skeleton-a: #e9e6e0;
-  --color-skeleton-b: #f2efe9;
+  --color-accent: #f59e0b;
+  --color-secondary: #0e3a53;
+  --color-text: #0f212e;
+  --color-text-muted: #526775;
+  --color-border: #d7e4e8;
+  --color-tile-bg: #e4eef1;
+  --color-skeleton-a: #e4eef1;
+  --color-skeleton-b: #eef5f7;
   --font-heading: 'Segoe UI', system-ui, sans-serif;
   --font-body: 'Segoe UI', system-ui, sans-serif;
   --radius: 14px;
   --radius-lg: 22px;
   --radius-pill: 999px;
-  --shadow: 0 2px 10px rgba(20, 15, 10, 0.06);
-  --shadow-lg: 0 12px 32px rgba(20, 15, 10, 0.12);
+  --shadow: 0 2px 10px rgba(11, 42, 66, 0.06);
+  --shadow-lg: 0 12px 32px rgba(11, 42, 66, 0.12);
 }
 
 html[data-theme="dark"] {
   color-scheme: dark;
-  --color-bg: #121216;
-  --color-surface: #1c1c22;
-  --color-input-bg: #24242c;
-  --color-primary: #d69e3a;
-  --color-primary-contrast: #16120b;
-  --color-secondary: #9c9ca6;
-  --color-text: #f0eee9;
-  --color-text-muted: #a6a29a;
-  --color-border: #2f2f38;
-  --color-tile-bg: #23232b;
-  --color-skeleton-a: #23232b;
-  --color-skeleton-b: #2f2f3a;
-  --shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
+  --color-bg: #0c141c;
+  --color-surface: #13202c;
+  --color-input-bg: #1a2b3a;
+  --color-primary: #20b8a6;
+  --color-primary-contrast: #062124;
+  --color-accent: #f59e0b;
+  --color-secondary: #8aa4b8;
+  --color-text: #eef5f7;
+  --color-text-muted: #93aab9;
+  --color-border: #223647;
+  --color-tile-bg: #182735;
+  --color-skeleton-a: #182735;
+  --color-skeleton-b: #213445;
+  --shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.65);
 }
 
 * { box-sizing: border-box; }
@@ -570,6 +572,13 @@ html { scroll-behavior: smooth; }
 
 .landing-hero {
   padding: 56px 0 40px;
+  background:
+    radial-gradient(circle at 86% 14%, color-mix(in srgb, var(--color-primary) 16%, transparent), transparent 44%),
+    radial-gradient(circle at 12% 85%, color-mix(in srgb, var(--color-secondary) 12%, transparent), transparent 46%),
+    radial-gradient(circle at 72% 8%, color-mix(in srgb, var(--color-accent) 10%, transparent), transparent 28%);
+}
+.hero-preview-card {
+  border-color: color-mix(in srgb, var(--color-primary) 32%, var(--color-border));
 }
 .hero-grid {
   display: grid;

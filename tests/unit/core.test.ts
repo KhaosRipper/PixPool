@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
+import vm from 'node:vm';
 import ejs from 'ejs';
 import { loadConfig } from '../../src/config/env.js';
 import { addMonths, PLANS } from '../../src/config/plans.js';
@@ -38,7 +39,7 @@ after(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-test('Package metadata, LICENSE, and Unraid template match PixPool 3.1.0 by KhaosRipper', () => {
+test('Package metadata, LICENSE, and Unraid template match PixPool 3.2.0 by KhaosRipper', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(cfg.PROJECT_ROOT, 'package.json'), 'utf8')) as {
     name: string;
     version: string;
@@ -48,10 +49,10 @@ test('Package metadata, LICENSE, and Unraid template match PixPool 3.1.0 by Khao
     fs.readFileSync(path.join(cfg.PROJECT_ROOT, 'package-lock.json'), 'utf8')
   ) as { name: string; version: string };
   assert.equal(pkg.name, 'pixpool');
-  assert.equal(pkg.version, '3.1.0');
+  assert.equal(pkg.version, '3.2.0');
   assert.equal(pkg.author, 'KhaosRipper');
   assert.equal(lock.name, 'pixpool');
-  assert.equal(lock.version, '3.1.0');
+  assert.equal(lock.version, '3.2.0');
 
   const lic = fs.readFileSync(path.join(cfg.PROJECT_ROOT, 'LICENSE'), 'utf8');
   assert.match(lic, /Copyright \(c\) 2026 Andreas \(Malorley\)/);
@@ -211,16 +212,40 @@ test('FileSessionStore persists and expires sessions cleanly', async () => {
   store.stop();
 });
 
-test('EJS views compile cleanly for v3.1.0', async () => {
+test('EJS views compile cleanly for v3.2.0', async () => {
   const html = await ejs.renderFile(path.join(cfg.VIEWS_DIR, 'admin', 'event-print.ejs'), {
-    APP_VERSION: '3.1.0',
+    APP_VERSION: '3.2.0',
     event: { id: '123', name: 'Testparty', template: 'botanical-garden', password: 'abc' },
     guestUrl: 'https://fotos.example.com/e/123?pwd=abc',
     qr: 'data:image/png;base64,AA==',
   });
-  assert.match(html, /\/css\/print\.css\?v=3\.1\.0/);
-  assert.match(html, /\/js\/print\.js\?v=3\.1\.0/);
+  assert.match(html, /\/css\/print\.css\?v=3\.2\.0/);
+  assert.match(html, /\/js\/print-challenges\.js\?v=3\.2\.0/);
+  assert.match(html, /\/js\/print\.js\?v=3\.2\.0/);
+  assert.match(html, /id="print-occasion"/);
   void logger;
+});
+
+test('Print challenge sets define at least 20 unique challenges per occasion', () => {
+  const src = fs.readFileSync(path.join(cfg.PUBLIC_DIR, 'js', 'print-challenges.js'), 'utf8');
+  const sandbox: {
+    PIXPOOL_CHALLENGES?: Record<string, { label: string; badge: string; items: string[] }>;
+  } = {};
+  vm.runInNewContext(src, sandbox);
+  const sets = sandbox.PIXPOOL_CHALLENGES;
+  assert.ok(sets);
+  for (const occasion of ['hochzeit', 'geburtstag', 'firmenevent', 'allgemein']) {
+    const entry = sets[occasion];
+    assert.ok(entry, `Missing occasion ${occasion}`);
+    assert.ok(entry.label.length > 0 && entry.badge.length > 0);
+    assert.ok(entry.items.length >= 20, `${occasion} has fewer than 20 challenges`);
+    const unique = new Set(entry.items.map((item) => item.trim()).filter(Boolean));
+    assert.equal(
+      unique.size,
+      entry.items.length,
+      `${occasion} contains duplicate or empty challenges`
+    );
+  }
 });
 
 function makeBox(type: string, payload: Buffer): Buffer {

@@ -1,5 +1,5 @@
 <%- include('../partials/head', { title: 'Druckansicht – ' + event.name, template: event.template }) %>
-<% const _v = typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.1.0'; %>
+<% const _v = typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.2.0'; %>
 <link rel="stylesheet" href="/css/print.css?v=<%= _v %>">
 
 <div class="print-controls">
@@ -12,7 +12,7 @@
       <button type="button" class="btn btn-primary btn-sm" id="print-now">Drucken / Als PDF speichern</button>
     </div>
     <div class="row mt-2 print-options">
-      <div class="field mb-0" style="min-width:240px;">
+      <div class="field mb-0" style="min-width:260px;">
         <label for="print-format">Format (auf DIN A4)</label>
         <select id="print-format">
           <option value="a4">DIN A4 Poster (1× pro Seite)</option>
@@ -20,12 +20,34 @@
           <option value="table-tent">Tischkarten zum Falten (2× auf DIN A4)</option>
           <option value="a6">Postkarten / DIN A6 (4× auf DIN A4)</option>
           <option value="business">Visitenkarten 85×55 mm (8× auf DIN A4)</option>
+          <option value="challenges">Foto-Challenges als Visitenkarten 85×55 mm (8× pro DIN A4)</option>
         </select>
       </div>
-      <div class="field mb-0" style="flex:1;min-width:240px;">
+      <div class="field mb-0" id="print-subtitle-field" style="flex:1;min-width:240px;">
         <label for="print-subtitle">Untertitel / Einladungstext</label>
         <input type="text" id="print-subtitle" maxlength="120" value="Scanne den QR-Code und teile deine Fotos &amp; Videos mit uns!">
       </div>
+    </div>
+    <div class="row mt-2 print-options" id="print-challenge-controls" hidden>
+      <div class="field mb-0" style="min-width:220px;">
+        <label for="print-occasion">Anlass für Foto-Challenges</label>
+        <select id="print-occasion">
+          <option value="hochzeit">Hochzeit (32 Challenges)</option>
+          <option value="geburtstag">Geburtstag &amp; Party (32 Challenges)</option>
+          <option value="firmenevent">Firmenevent &amp; Gala (32 Challenges)</option>
+          <option value="allgemein">Feier / Allgemein (32 Challenges)</option>
+        </select>
+      </div>
+      <div class="field mb-0" style="min-width:200px;">
+        <label for="print-challenge-count">Anzahl Visitenkarten</label>
+        <select id="print-challenge-count">
+          <option value="8">8 Karten (1× DIN A4)</option>
+          <option value="16">16 Karten (2× DIN A4)</option>
+          <option value="24">24 Karten (3× DIN A4)</option>
+          <option value="32" selected>32 Karten (4× DIN A4)</option>
+        </select>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" id="print-shuffle">Neu mischen</button>
     </div>
     <div class="row mt-2 text-sm">
       <label class="checkbox-row"><input type="checkbox" id="print-show-pass" checked> Passwort anzeigen</label>
@@ -38,14 +60,16 @@
 
 <div class="print-stage">
   <div
-    class="print-sheet format-a4 show-guides"
-    id="print-sheet"
+    class="print-sheets"
+    id="print-sheets"
     data-event-name="<%= event.name %>"
     data-guest-url="<%= guestUrl %>"
     data-password="<%= event.password %>"
     data-qr="<%= qr %>"
+    data-template="<%= event.template %>"
   ></div>
 </div>
 
+<script src="/js/print-challenges.js?v=<%= _v %>"></script>
 <script src="/js/print.js?v=<%= _v %>"></script>
 <%- include('../partials/foot') %>

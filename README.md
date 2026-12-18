@@ -1,6 +1,6 @@
 <img src="pixpool-icon.png" alt="PixPool Logo" width="96">
 
-# PixPool (v3.1.0)
+# PixPool (v3.2.0)
 
 **TypeScript · Express 5 · Node.js 24 LTS · Zod 4 · Helmet 9 · Stripe · Multi-Tenancy · Docker · Unraid**  
 Autor: **KhaosRipper** · Repository: https://github.com/KhaosRipper/PixPool
@@ -9,17 +9,17 @@ Moderne, responsive Event-Foto- und Video-Plattform zum Sammeln, Moderieren und 
 
 ![Landingpage](docs/screenshots/00-landingpage.png)
 
-## Neu in v3.1.0
+## Neu in v3.2.0
 
-- **Beispielbilder auf der Landingpage**: Drei reale Event-Beispielbilder (**Hochzeit**, **Geburtstag**, **Firmenevent** als optimiertes `600×600`-WebP unter `public/img/examples/`) zeigen direkt in der Hero-Vorschau den Einsatzzweck von PixPool.
-- **Kunden-Passwort-Reset ohne Account-Enumeration**: Kunden können über `/forgot-password` (verlinkt auf `/admin/login`) einen 60 Minuten gültigen Einmal-Reset-Link per E-Mail anfordern – geschützt durch neutrale Antwort bei unbekannter E-Mail, 5-Minuten-Cooldown pro Konto, IP-Rate-Limit (`5/15 Min.`) und `BruteForceGuard`.
-- **Brute-Force-Schutz (`BruteForceGuard`)**: IP- und Account-Sperre mit exponentiellem Backoff ab 5 Fehlversuchen (`401`/`429` + `Retry-After`) auf `/admin/login`, `/setup-account`, `/reset-password` sowie dem Gäste-Login (`/e/:eventId`).
+- **Foto-Challenges zum Ausdrucken (`85×55 mm` Visitenkarten)**: In der Event-Druckansicht stehen jetzt je nach Anlass (**Hochzeit**, **Geburtstag & Party**, **Firmenevent & Gala**, **Feier / Allgemein**) **jeweils 32 einzigartige Foto-Challenges** (insgesamt 128) bereit – inkl. Event-QR-Code, wählbarer Kartenanzahl (8/16/24/32 auf 1–4 DIN-A4-Seiten), automatischer Anlass-Vorauswahl und „Neu mischen“-Button.
+- **Logo-Farbschema für Homepage & Basis-UI**: Startseite, Navigation und Standard-Oberfläche nutzen nun das auf das PixPool-Logo abgestimmte Ozeanblau-/Petrol-Farbschema (`#0f766e` / `#20b8a6`) mit warmen Amber-Akzenten (`#f59e0b`) im Hell- und Dunkelmodus.
+- **Beispielbilder, Passwort-Reset & Brute-Force-Schutz (seit v3.1.0)**: Reale Event-Beispielbilder auf der Landingpage (`public/img/examples/`), missbrauchsgeschützter Kunden-Passwort-Reset (`/forgot-password`, `/reset-password`) sowie `BruteForceGuard`.
 - **Multi-Tenancy, 3 Stripe-Pakete & deutsche Rechtstexte (seit v3.0.0)**: Trennung von `superadmin` und `customer`, Pakete **Lite** / **Plus** / **Premium** (§ 19 UStG), nativer MP4/MOV-Videodauer-Check, automatisches E-Mail-Onboarding, Ablauf-Scheduler mit 7 Tagen Kulanzfrist und Vorlagen für `/impressum`, `/datenschutz`, `/agb`, `/avv`.
 
 ## Features
 
 - **Admin-Dashboard**: Events anlegen, bearbeiten, archivieren und löschen, inklusive Statistiken pro Event
-- **QR-Code & Druckansicht**: QR-Code als PNG speichern oder direkt über **QR-Code drucken** im Event-Design auf DIN A4 ausgeben (DIN A4 Poster, DIN A5 Aufsteller, gefaltete Tischkarten, DIN A6 Postkarten, Visitenkarten 85×55 mm)
+- **QR-Code, Druckansicht & Foto-Challenges**: QR-Code als PNG speichern oder direkt über **QR-Code drucken** im Event-Design auf DIN A4 ausgeben (DIN A4 Poster, DIN A5 Aufsteller, gefaltete Tischkarten, DIN A6 Postkarten, Visitenkarten 85×55 mm sowie **Foto-Challenge-Visitenkarten mit 32 Aufgaben pro Anlass**)
 - **NFC-Tag-Erstellung**: Direktes Beschreiben per Web NFC (Android Chrome/Edge über HTTPS) sowie universeller `.ndef`-Download für iOS & Desktop (z. B. NFC Tools)
 - **Globale Admin-Einstellungen** (`/admin/einstellungen`): Basis-URL/Domain ändern, Admin-Passwort ändern (sofort wirksam), Upload-Limits für maximale Bildgröße (1–500 MB), Videogröße (1–2048 MB) und Dateianzahl pro Upload (1–200) direkt anpassen
 - **14 Design-Templates** (alle mit Hell- & Dark-Mode): Elegante Hochzeit, Fröhliche Geburtstagsparty, Firmenevent, Modern & Minimalistisch, Rustikales Fest, Bunte Party, Bordeaux & Gold, Petrol & Koralle, Botanischer Garten, Mitternachtsgala, Boho & Sonnenuntergang, Neon & Clubnacht, Retro & Polaroid, Winterzauber
@@ -36,15 +36,15 @@ Moderne, responsive Event-Foto- und Video-Plattform zum Sammeln, Moderieren und 
 
 | Ansicht | Beschreibung |
 |---|---|
-| ![Landingpage](docs/screenshots/00-landingpage.png) | Öffentliche Start- und Buchungsseite (`GET /`, `v3.1.0`): Hero-Sektion, Produktvorschau und Feature-Karten im PixPool-Design. |
+| ![Landingpage](docs/screenshots/00-landingpage.png) | Öffentliche Start- und Buchungsseite (`GET /`, `v3.2.0`): Hero-Sektion, Produktvorschau und Feature-Karten im PixPool-Design. |
 | ![Preispakete](docs/screenshots/07-preispakete.png) | 3-Spalten-Preistabelle (**Lite** 14,90 €, **Plus** 29,90 € *Beliebt*, **Premium** 49,90 €) inkl. Pflichtbestätigungen und §-19-UStG-Hinweis. |
-| ![Kunden-Dashboard](docs/screenshots/08-kunden-dashboard.png) | Kunden-Dashboard im Dark Mode (`v3.1.0`) mit Kontingent-Fortschritt (Fotos, Video-Minuten, Events) und Ablaufdatum. |
-| ![Galerie](docs/screenshots/01-galerie.png) | Gäste-Galerie im Design „Botanischer Garten“ (Hellmodus, `v3.1.0`): freigegebene Fotos mit Uploader-Namen, Likes, Auswahl und Download. |
-| ![Events Dark Mode](docs/screenshots/02-admin-events.png) | Super-Admin-Übersicht im Dark Mode (`v3.1.0`) mit allen Events, Besitzer-Anzeige und Speicherstatistik. |
+| ![Kunden-Dashboard](docs/screenshots/08-kunden-dashboard.png) | Kunden-Dashboard im Dark Mode (`v3.2.0`) mit Kontingent-Fortschritt (Fotos, Video-Minuten, Events) und Ablaufdatum. |
+| ![Galerie](docs/screenshots/01-galerie.png) | Gäste-Galerie im Design „Botanischer Garten“ (Hellmodus, `v3.2.0`): freigegebene Fotos mit Uploader-Namen, Likes, Auswahl und Download. |
+| ![Events Dark Mode](docs/screenshots/02-admin-events.png) | Super-Admin-Übersicht im Dark Mode (`v3.2.0`) mit allen Events, Besitzer-Anzeige und Speicherstatistik. |
 | ![Event mit QR-Code & NFC](docs/screenshots/03-admin-event-qr.png) | Event bearbeiten: Gast-Link, NFC-Tag-Erstellung, QR-Code, Druckansicht, ZIP-Download und Sicherung. |
-| ![QR-Code Druckansicht](docs/screenshots/04-admin-druckansicht.png) | QR-Code-Druckansicht im Event-Design (hier Postkarten DIN A6 4× auf DIN A4; wahlweise auch DIN A4, DIN A5, gefaltete Tischkarten oder Visitenkarten). |
+| ![QR-Code Druckansicht](docs/screenshots/04-admin-druckansicht.png) | QR-Code-Druckansicht im Event-Design (hier Postkarten DIN A6 4× auf DIN A4; wahlweise auch DIN A4, DIN A5, gefaltete Tischkarten, Visitenkarten oder Foto-Challenge-Karten). |
 | ![Einstellungen](docs/screenshots/05-admin-einstellungen.png) | Globale Super-Admin-Einstellungen: Basis-URL sowie Upload-Limits für maximale Bildgröße, Videogröße und Dateianzahl pro Upload. |
-| ![Galerie Dark Mode](docs/screenshots/06-galerie-darkmode.png) | Gäste-Galerie im Design „Winterzauber“ mit aktiviertem Dark Mode (`v3.1.0`). |
+| ![Galerie Dark Mode](docs/screenshots/06-galerie-darkmode.png) | Gäste-Galerie im Design „Winterzauber“ mit aktiviertem Dark Mode (`v3.2.0`). |
 
 > Alle Screenshots stammen aus einer lokalen **PixPool**-Demo-Instanz mit erfundenen Events, Kunden, Gästen und per Skript erzeugten Grafiken (keine echten Fotos oder Personen).
 

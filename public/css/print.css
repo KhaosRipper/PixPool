@@ -12,6 +12,7 @@
   z-index: 20;
   box-shadow: var(--shadow);
 }
+.print-options[hidden], #print-subtitle-field[hidden] { display: none !important; }
 .print-options { align-items: flex-end; }
 .print-options label { font-size: 0.82rem; }
 .print-options input, .print-options select { padding: 8px 10px; }
@@ -19,7 +20,16 @@
 .print-stage {
   padding: 24px 12px 48px;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+.print-sheets {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  max-width: 100%;
 }
 
 /* Standard: tintenschonender heller Karten-Look im gewaehlten Event-Design */
@@ -226,6 +236,27 @@
 .format-business .print-meta { font-size: 7pt; }
 .format-business .print-qr-wrap { width: 32mm; height: 32mm; padding: 1.8mm; flex-shrink: 0; }
 
+.format-challenges .print-card {
+  padding: 3.5mm 4mm;
+  gap: 3mm;
+}
+.format-challenges .print-text-col {
+  gap: 1.5mm;
+  justify-content: center;
+}
+.format-challenges .print-badge { font-size: 6.8pt; letter-spacing: 0.08em; }
+.format-challenges .print-challenge-text {
+  font-family: var(--font-heading);
+  font-size: 8.5pt;
+  font-weight: 700;
+  line-height: 1.26;
+  color: var(--card-text);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.format-challenges .print-meta { font-size: 6.3pt; line-height: 1.28; }
+.format-challenges .print-qr-wrap { width: 27mm; height: 27mm; padding: 1.5mm; }
+
 @media print {
   * {
     -webkit-print-color-adjust: exact !important;
@@ -248,6 +279,10 @@
     margin: 0 !important;
     display: block !important;
   }
+  .print-sheets {
+    display: block !important;
+    gap: 0 !important;
+  }
   .print-sheet {
     width: 190mm !important;
     height: 277mm !important;
@@ -256,5 +291,11 @@
     margin: 0 auto !important;
     box-shadow: none !important;
     border-radius: 0 !important;
+    break-after: page;
+    page-break-after: always;
+  }
+  .print-sheet:last-child {
+    break-after: auto;
+    page-break-after: auto;
   }
 }
