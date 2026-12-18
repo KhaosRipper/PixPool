@@ -15,6 +15,7 @@ import { createAdminRouter } from './modules/admin/admin.router.js';
 import { AdminService } from './modules/admin/admin.service.js';
 import type { AdminAuthService } from './modules/auth/adminAuth.service.js';
 import { CustomerAuthService } from './modules/auth/customerAuth.service.js';
+import { createPasswordResetRouter } from './modules/auth/passwordReset.router.js';
 import { createSetupRouter } from './modules/auth/setup.router.js';
 import {
   createBillingRouter,
@@ -132,6 +133,10 @@ export function createApp(deps: AppDependencies): PixPoolApp {
 
   app.use('/', createPublicRouter(cfg));
   app.use('/setup-account', createSetupRouter({ customerAuth, limiters, bruteForce, logger }));
+  app.use(
+    '/',
+    createPasswordResetRouter({ cfg, customerAuth, mailService, limiters, bruteForce, logger })
+  );
   app.use('/api/billing', createBillingRouter(billingService, limiters));
   app.use(
     '/admin',

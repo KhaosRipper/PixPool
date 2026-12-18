@@ -195,6 +195,12 @@ test('Public landing page shows 3-column pricing table, UStG note, booking pages
     landing.text,
     /Alle Fotos &amp; Videos eurer Feier an einem Ort – ohne App-Download\./
   );
+  assert.match(landing.text, /\/img\/examples\/hochzeit\.webp/);
+  assert.match(landing.text, /\/img\/examples\/party\.webp/);
+  assert.match(landing.text, /\/img\/examples\/firmenevent\.webp/);
+  await request(appCtx.app).get('/img/examples/hochzeit.webp').expect(200);
+  await request(appCtx.app).get('/img/examples/party.webp').expect(200);
+  await request(appCtx.app).get('/img/examples/firmenevent.webp').expect(200);
   assert.match(landing.text, /Lite/);
   assert.match(landing.text, /14,90 €/);
   assert.match(landing.text, /Plus/);
@@ -780,5 +786,189 @@ test('Brute-force protection blocks repeated failed logins on admin, setup-accou
   } finally {
     bfApp.close();
     fs.rmSync(bfDir, { recursive: true, force: true });
+  }
+});
+
+test('Customer password reset prevents enumeration, enforces cooldown & brute-force lockout, and updates password', async () => {
+  const rstDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pixpool-reset-'));
+  const rstCfg = loadConfig({
+    NODE_ENV: 'test',
+    DATA_DIR: rstDir,
+    ADMIN_PASSWORD: 'StrongAdminPassword!',
+    SESSION_SECRET: 'reset-test-secret-must-be-at-least-32-chars',
+    BASE_URL: 'http://localhost:3006',
+    TRUST_PROXY: 'true',
+  });
+  const rstLogger = createLogger('silent');
+  const rstStore = new DataStore(rstCfg);
+  const rstAdminAuth = new AdminAuthService(rstStore, rstCfg);
+  await rstAdminAuth.ensureMigrated();
+  const rstScheduler = new BackupScheduler(rstStore, rstLogger);
+  const rstMail = new MailService(rstCfg, rstLogger);
+  const rstCustomerAuth = new CustomerAuthService(rstStore);
+  const { rawToken: setupToken, tokenHash, expiresAt } = rstCustomerAuth.generateSetupToken();
+  await rstStore.createUser({
+    email: 'reset-user@example.com',
+    name: 'Reset Kunde',
+    stripeSessionId: 'cs_reset_test_1',
+    setupTokenHash: tokenHash,
+    setupTokenExpiresAt: expiresAt,
+    plan: 'lite',
+    expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+  });
+  await rstCustomerAuth.completeAccountSetup(setupToken, 'OldPassword123!');
+
+  const rstApp = createApp({
+    cfg: rstCfg,
+    logger: rstLogger,
+    dataStore: rstStore,
+    adminAuth: rstAdminAuth,
+    scheduler: rstScheduler,
+    mailService: rstMail,
+    bruteForce: new BruteForceGuard({ maxAttempts: 5, baseLockMs: 60_000 }),
+    disableRateLimits: false,
+  });
+
+  try {
+    // Login-Seite verlinkt auf Passwort-vergessen
+    const loginHtml = await request(rstApp.app)
+      .get('/admin/login')
+      .set('X-Forwarded-For', '203.0.113.50')
+      .expect(200);
+    assert.match(loginHtml.text, /href="\/forgot-password"/);
+
+    // 1. Unbekannte E-Mail -> identische neutrale 200-Antwort, keine E-Mail versendet
+    const forgotAgent = request.agent(rstApp.app);
+    const forgotPage = await forgotAgent
+      .get('/forgot-password')
+      .set('X-Forwarded-For', '203.0.113.50')
+      .expect(200);
+    const forgotCsrf = extractCsrf(forgotPage.text);
+
+    const unknownRes = await forgotAgent
+      .post('/forgot-password')
+      .set('X-Forwarded-For', '203.0.113.50')
+      .type('form')
+      .send({ _csrf: forgotCsrf, email: 'nobody@example.com' })
+      .expect(200);
+    assert.match(unknownRes.text, /Falls zu dieser E-Mail-Adresse ein Kundenkonto hinterlegt ist/);
+    assert.equal(rstMail.sentResetMails.length, 0);
+
+    // 2. Bekannter Kunde -> neutrale 200-Antwort + 1 Reset-E-Mail
+    const knownRes = await forgotAgent
+      .post('/forgot-password')
+      .set('X-Forwarded-For', '203.0.113.50')
+      .type('form')
+      .send({ _csrf: forgotCsrf, email: 'RESET-USER@example.com' })
+      .expect(200);
+    assert.match(knownRes.text, /Falls zu dieser E-Mail-Adresse ein Kundenkonto hinterlegt ist/);
+    assert.equal(rstMail.sentResetMails.length, 1);
+
+    // 3. Account-Cooldown verhindert E-Mail-Bombing bei sofortigem zweitem Request
+    await forgotAgent
+      .post('/forgot-password')
+      .set('X-Forwarded-For', '203.0.113.51')
+      .type('form')
+      .send({ _csrf: forgotCsrf, email: 'reset-user@example.com' })
+      .expect(200);
+    assert.equal(rstMail.sentResetMails.length, 1);
+
+    // 4. IP-Rate-Limiter blockiert nach 5 POSTs an /forgot-password mit 429
+    const rateAgent = request.agent(rstApp.app);
+    const ratePage = await rateAgent
+      .get('/forgot-password')
+      .set('X-Forwarded-For', '198.51.100.88')
+      .expect(200);
+    const rateCsrf = extractCsrf(ratePage.text);
+    for (let i = 0; i < 5; i += 1) {
+      await rateAgent
+        .post('/forgot-password')
+        .set('X-Forwarded-For', '198.51.100.88')
+        .type('form')
+        .send({ _csrf: rateCsrf, email: `spam-${i}@example.com` })
+        .expect(200);
+    }
+    await rateAgent
+      .post('/forgot-password')
+      .set('X-Forwarded-For', '198.51.100.88')
+      .type('form')
+      .send({ _csrf: rateCsrf, email: 'spam-6@example.com' })
+      .expect(429);
+
+    // 5. Token-Brute-Force auf /reset-password sperrt nach 5 ungültigen Tokens mit 429
+    for (let i = 0; i < 4; i += 1) {
+      await request(rstApp.app)
+        .get(`/reset-password?token=${'c'.repeat(64)}`)
+        .set('X-Forwarded-For', '192.0.2.99')
+        .expect(400);
+    }
+    const resetLocked = await request(rstApp.app)
+      .get(`/reset-password?token=${'d'.repeat(64)}`)
+      .set('X-Forwarded-For', '192.0.2.99')
+      .expect(429);
+    assert.ok(Number(resetLocked.headers['retry-after']) >= 1);
+
+    // 6. Gültiger Reset-Link setzt neues Passwort, loggt ein und entwertet Token
+    const resetUrl = new URL(rstMail.sentResetMails[0]!.resetUrl);
+    const rawResetToken = resetUrl.searchParams.get('token');
+    assert.ok(rawResetToken);
+
+    const resetAgent = request.agent(rstApp.app);
+    const resetPage = await resetAgent
+      .get(`/reset-password?token=${rawResetToken}`)
+      .set('X-Forwarded-For', '192.0.2.100')
+      .expect(200);
+    assert.match(resetPage.text, /reset-user@example\.com/);
+
+    const resetRes = await resetAgent
+      .post('/reset-password')
+      .set('X-Forwarded-For', '192.0.2.100')
+      .type('form')
+      .send({
+        _csrf: extractCsrf(resetPage.text),
+        token: rawResetToken,
+        password: 'NewSecurePassword1!',
+        passwordRepeat: 'NewSecurePassword1!',
+      })
+      .expect(302);
+    assert.equal(resetRes.headers.location, '/admin');
+
+    await resetAgent.get('/admin').set('X-Forwarded-For', '192.0.2.100').expect(200);
+
+    // Einmal-Token ist danach ungültig
+    await request(rstApp.app)
+      .get(`/reset-password?token=${rawResetToken}`)
+      .set('X-Forwarded-For', '192.0.2.101')
+      .expect(400);
+
+    // Altes Passwort abgelehnt, neues akzeptiert
+    const verifyAgent = request.agent(rstApp.app);
+    const verifyLoginPage = await verifyAgent
+      .get('/admin/login')
+      .set('X-Forwarded-For', '192.0.2.102')
+      .expect(200);
+    const verifyCsrf = extractCsrf(verifyLoginPage.text);
+
+    await verifyAgent
+      .post('/admin/login')
+      .set('X-Forwarded-For', '192.0.2.102')
+      .type('form')
+      .send({ _csrf: verifyCsrf, email: 'reset-user@example.com', password: 'OldPassword123!' })
+      .expect(401);
+
+    const okLogin = await verifyAgent
+      .post('/admin/login')
+      .set('X-Forwarded-For', '192.0.2.102')
+      .type('form')
+      .send({
+        _csrf: verifyCsrf,
+        email: 'reset-user@example.com',
+        password: 'NewSecurePassword1!',
+      })
+      .expect(302);
+    assert.equal(okLogin.headers.location, '/admin');
+  } finally {
+    rstApp.close();
+    fs.rmSync(rstDir, { recursive: true, force: true });
   }
 });

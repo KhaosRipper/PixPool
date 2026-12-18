@@ -16,6 +16,13 @@ export interface AccountSetupMailPayload {
   maxVideoMinutes?: number;
 }
 
+export interface PasswordResetMailPayload {
+  to: string;
+  name?: string;
+  resetUrl: string;
+  expiresMinutes: number;
+}
+
 function escapeHtml(raw: string): string {
   return raw
     .replace(/&/g, '&amp;')
@@ -28,6 +35,7 @@ function escapeHtml(raw: string): string {
 export class MailService {
   private readonly transporter: Transporter | null;
   public readonly sentMails: AccountSetupMailPayload[] = [];
+  public readonly sentResetMails: PasswordResetMailPayload[] = [];
 
   constructor(
     private readonly cfg: AppConfig,
@@ -127,20 +135,83 @@ export class MailService {
       </div>
     `.trim();
 
+    await this.deliver({
+      to: payload.to,
+      subject,
+      text,
+      html,
+      warnContext: { to: payload.to, eventName: payload.eventName },
+      warnMessage: 'SMTP nicht konfiguriert – Setup-E-Mail wurde nicht physisch versendet',
+    });
+  }
+
+  async sendPasswordResetEmail(payload: PasswordResetMailPayload): Promise<void> {
+    this.sentResetMails.push(payload);
+    if (this.sentResetMails.length > 100) {
+      this.sentResetMails.shift();
+    }
+
+    const greeting = payload.name ? `Hallo ${payload.name},` : 'Hallo,';
+    const subject = 'PixPool – Passwort zurücksetzen';
+
+    const text = [
+      greeting,
+      '',
+      'du hast angefordert, das Passwort für deinen PixPool-Kundenaccount zurückzusetzen.',
+      `Über folgenden Link kannst du innerhalb von ${payload.expiresMinutes} Minuten ein neues Passwort vergeben:`,
+      payload.resetUrl,
+      '',
+      'Hinweis: Der Link ist einmalig gültig. Wenn du diese Anfrage nicht gestellt hast, kannst du diese E-Mail ignorieren – dein aktuelles Passwort bleibt unverändert.',
+    ].join('\n');
+
+    const html = `
+      <div style="font-family:system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;color:#1f2937;line-height:1.5;">
+        <h2 style="margin-bottom:12px;">Passwort zurücksetzen</h2>
+        <p>${escapeHtml(greeting)}</p>
+        <p>du hast angefordert, das Passwort für deinen <strong>PixPool</strong>-Kundenaccount zurückzusetzen.</p>
+        <p style="margin:24px 0;">
+          <a href="${escapeHtml(payload.resetUrl)}" style="display:inline-block;padding:12px 20px;background:#0f766e;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;">
+            Neues Passwort festlegen
+          </a>
+        </p>
+        <p style="font-size:14px;">Dieser Link ist <strong>${payload.expiresMinutes} Minuten</strong> lang einmalig gültig.</p>
+        <p style="font-size:13px;color:#6b7280;">Wenn du diese Anfrage nicht selbst gestellt hast, kannst du diese E-Mail ignorieren. Dein bisheriges Passwort bleibt unverändert.</p>
+        <p style="font-size:13px;color:#6b7280;word-break:break-all;">
+          Falls der Button nicht funktioniert, kopiere diesen Link in deinen Browser:<br>
+          ${escapeHtml(payload.resetUrl)}
+        </p>
+      </div>
+    `.trim();
+
+    await this.deliver({
+      to: payload.to,
+      subject,
+      text,
+      html,
+      warnContext: { to: payload.to },
+      warnMessage: 'SMTP nicht konfiguriert – Passwort-Reset-E-Mail wurde nicht physisch versendet',
+    });
+  }
+
+  private async deliver(opts: {
+    to: string;
+    subject: string;
+    text: string;
+    html: string;
+    warnContext: Record<string, unknown>;
+    warnMessage: string;
+  }): Promise<void> {
     if (!this.transporter) {
-      this.logger.warn(
-        { to: payload.to, eventName: payload.eventName },
-        'SMTP nicht konfiguriert – Setup-E-Mail wurde nicht physisch versendet'
-      );
+      this.logger.warn(opts.warnContext, opts.warnMessage);
       return;
     }
 
     await this.transporter.sendMail({
       from: this.cfg.SMTP_FROM || this.cfg.SMTP_USER || 'noreply@pixpool.local',
-      to: payload.to,
-      subject,
-      text,
-      html,
+      to: opts.to,
+      subject: opts.subject,
+      text: opts.text,
+      html: opts.html,
     });
   }
 }

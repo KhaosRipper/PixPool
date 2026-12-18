@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.1.0 - 2026-12-18
+
+- **Beispielbilder in der Landingpage-Vorschau**: Drei für das Web optimierte `600×600`-WebP-Beispielbilder (**Hochzeit**, **Geburtstag**, **Firmenevent**) unter `public/img/examples/` ersetzen die abstrakten Platzhalter-Kacheln in der Produktvorschau.
+- **Kunden-Passwort-Reset mit Missbrauchsschutz**: Self-Service-Reset über `/forgot-password` und `/reset-password` mit identischer Bestätigungsmeldung ohne Account-Enumeration, 5-Minuten-Cooldown pro Konto, IP-Rate-Limiter (`5/15 Min.`), 60-Minuten-Einmal-Token (`resetTokenHash`) und `BruteForceGuard`.
+- **Brute-Force-Schutz & Login-Feinschliff**: Mehrstufiger `BruteForceGuard` (IP- & Account-Sperre mit exponentiellem Backoff ab 5 Fehlversuchen und `Retry-After`) auf `/admin/login`, `/setup-account`, `/reset-password` und dem Gäste-Login; Super-Admin-Hinweis im E-Mail-Placeholder entfernt.
+
 ## 3.0.0 - 2026-12-18
 
 - **Multi-Tenancy & rollenbasierter Login**: Klare Trennung zwischen `superadmin` (alle Events, globale Einstellungen) und `customer` (eigene Events, strikte Zugriffsprüfung via `assertEventAccess`, `requireSuperAdmin`-Guard für `/admin/einstellungen`).

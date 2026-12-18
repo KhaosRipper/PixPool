@@ -1,3 +1,4 @@
+<% const _v = typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.1.0'; %>
 <%- include('partials/head', {
   title: 'Event-Fotogalerie mit QR-Code & NFC',
   robots: 'index, follow',
@@ -23,15 +24,24 @@
       <div class="card hero-preview-card stack" aria-label="Produktvorschau">
         <div class="row-between">
           <div class="row">
-            <img src="/img/pixpool-icon.png?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.0.0' %>" alt="" class="brand-logo" width="28" height="28">
+            <img src="/img/pixpool-icon.png?v=<%= _v %>" alt="" class="brand-logo" width="28" height="28">
             <strong>Eure Event-Galerie</strong>
           </div>
           <span class="badge badge-approved">Bereit</span>
         </div>
-        <div class="hero-preview-tiles" aria-hidden="true">
-          <div class="preview-tile preview-tile-a"></div>
-          <div class="preview-tile preview-tile-b"></div>
-          <div class="preview-tile preview-tile-c"></div>
+        <div class="hero-preview-tiles">
+          <figure class="preview-tile">
+            <img src="/img/examples/hochzeit.webp?v=<%= _v %>" alt="Beispiel: Hochzeitsfeier" width="600" height="600" loading="eager">
+            <figcaption class="preview-tile-label">Hochzeit</figcaption>
+          </figure>
+          <figure class="preview-tile">
+            <img src="/img/examples/party.webp?v=<%= _v %>" alt="Beispiel: Geburtstag und Party" width="600" height="600" loading="eager">
+            <figcaption class="preview-tile-label">Geburtstag</figcaption>
+          </figure>
+          <figure class="preview-tile">
+            <img src="/img/examples/firmenevent.webp?v=<%= _v %>" alt="Beispiel: Firmenevent" width="600" height="600" loading="eager">
+            <figcaption class="preview-tile-label">Firmenevent</figcaption>
+          </figure>
         </div>
         <div class="card-flat row-between text-sm">
           <span><strong>QR &amp; NFC</strong> im Event-Design</span>

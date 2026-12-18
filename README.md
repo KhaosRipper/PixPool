@@ -1,6 +1,6 @@
 <img src="pixpool-icon.png" alt="PixPool Logo" width="96">
 
-# PixPool (v3.0.0)
+# PixPool (v3.1.0)
 
 **TypeScript · Express 5 · Node.js 24 LTS · Zod 4 · Helmet 9 · Stripe · Multi-Tenancy · Docker · Unraid**  
 Autor: **KhaosRipper** · Repository: https://github.com/KhaosRipper/PixPool
@@ -9,13 +9,12 @@ Moderne, responsive Event-Foto- und Video-Plattform zum Sammeln, Moderieren und 
 
 ![Landingpage](docs/screenshots/00-landingpage.png)
 
-## Neu in v3.0.0
+## Neu in v3.1.0
 
-- **Multi-Tenancy & Kunden-Login (`superadmin` vs. `customer`)**: Saubere Mandantentrennung im Adminbereich, `requireSuperAdmin`-Guard für `/admin/einstellungen`, strikte Event-Zugriffsprüfung (`assertEventAccess`) und eigenes Kunden-Dashboard mit Live-Fortschrittsanzeige (Fotos, Video-Minuten, Events & Ablaufdatum).
-- **3 Einmal-Pakete & Stripe Checkout (Kleinunternehmer § 19 UStG)**: **Lite** (14,90 € · 6 Mon. · 1.500 Fotos · 30 Min. Video), **Plus** (29,90 € · 12 Mon. · 5.000 Fotos · 300 Min. Video) und **Premium** (49,90 € · 24 Mon. · unbegrenzte Fotos · 720 Min. Video) mit idempotentem Stripe-Webhook (`POST /api/webhooks/stripe` vor `express.json()`), `invoice_creation` (ohne `automatic_tax`) und automatischer Erstellung von Kundenkonto & Event.
-- **Native Videodauer- & Foto-Kontingentprüfung**: Serverseitige Messung der MP4/MOV-Spieldauer (`getMp4MovDurationSeconds` auf `moov`/`mvhd` ohne `ffmpeg`/Altlasten) sowie Batch-Foto-Limitprüfung vor dem Speichern.
-- **E-Mail-Onboarding & Ablauf-Scheduler**: Versand von Setup-Links (`/setup-account?token=...`), Paket-Details und Gäste-Passwort per `nodemailer` (`MailService`) sowie täglicher Ablauf-Job mit 7-tägiger Kulanzfrist für den ZIP-Download vor automatischer Löschung.
-- **Öffentliche Buchungs-Landingpage & deutsche Rechtstexte**: Produktseite (`GET /`) mit 3-Spalten-Preistabelle, Bestätigungs-/Abbruchseiten (`/buchung/erfolg`, `/buchung/abbruch`), Vorlagen nach DDG/DSGVO (`/impressum`, `/datenschutz`, `/agb`, `/avv`) und Gäste-Datenschutzhinweis.
+- **Beispielbilder auf der Landingpage**: Drei reale Event-Beispielbilder (**Hochzeit**, **Geburtstag**, **Firmenevent** als optimiertes `600×600`-WebP unter `public/img/examples/`) zeigen direkt in der Hero-Vorschau den Einsatzzweck von PixPool.
+- **Kunden-Passwort-Reset ohne Account-Enumeration**: Kunden können über `/forgot-password` (verlinkt auf `/admin/login`) einen 60 Minuten gültigen Einmal-Reset-Link per E-Mail anfordern – geschützt durch neutrale Antwort bei unbekannter E-Mail, 5-Minuten-Cooldown pro Konto, IP-Rate-Limit (`5/15 Min.`) und `BruteForceGuard`.
+- **Brute-Force-Schutz (`BruteForceGuard`)**: IP- und Account-Sperre mit exponentiellem Backoff ab 5 Fehlversuchen (`401`/`429` + `Retry-After`) auf `/admin/login`, `/setup-account`, `/reset-password` sowie dem Gäste-Login (`/e/:eventId`).
+- **Multi-Tenancy, 3 Stripe-Pakete & deutsche Rechtstexte (seit v3.0.0)**: Trennung von `superadmin` und `customer`, Pakete **Lite** / **Plus** / **Premium** (§ 19 UStG), nativer MP4/MOV-Videodauer-Check, automatisches E-Mail-Onboarding, Ablauf-Scheduler mit 7 Tagen Kulanzfrist und Vorlagen für `/impressum`, `/datenschutz`, `/agb`, `/avv`.
 
 ## Features
 
@@ -37,17 +36,17 @@ Moderne, responsive Event-Foto- und Video-Plattform zum Sammeln, Moderieren und 
 
 | Ansicht | Beschreibung |
 |---|---|
-| ![Landingpage](docs/screenshots/00-landingpage.png) | Öffentliche Start- und Buchungsseite (`GET /`, `v3.0.0`): Hero-Sektion, Produktvorschau und Feature-Karten im PixPool-Design. |
+| ![Landingpage](docs/screenshots/00-landingpage.png) | Öffentliche Start- und Buchungsseite (`GET /`, `v3.1.0`): Hero-Sektion, Produktvorschau und Feature-Karten im PixPool-Design. |
 | ![Preispakete](docs/screenshots/07-preispakete.png) | 3-Spalten-Preistabelle (**Lite** 14,90 €, **Plus** 29,90 € *Beliebt*, **Premium** 49,90 €) inkl. Pflichtbestätigungen und §-19-UStG-Hinweis. |
-| ![Kunden-Dashboard](docs/screenshots/08-kunden-dashboard.png) | Kunden-Dashboard im Dark Mode (`v3.0.0`) mit Kontingent-Fortschritt (Fotos, Video-Minuten, Events) und Ablaufdatum. |
-| ![Galerie](docs/screenshots/01-galerie.png) | Gäste-Galerie im Design „Botanischer Garten“ (Hellmodus, `v3.0.0`): freigegebene Fotos mit Uploader-Namen, Likes, Auswahl und Download. |
-| ![Events Dark Mode](docs/screenshots/02-admin-events.png) | Super-Admin-Übersicht im Dark Mode (`v3.0.0`) mit allen Events, Besitzer-Anzeige und Speicherstatistik. |
+| ![Kunden-Dashboard](docs/screenshots/08-kunden-dashboard.png) | Kunden-Dashboard im Dark Mode (`v3.1.0`) mit Kontingent-Fortschritt (Fotos, Video-Minuten, Events) und Ablaufdatum. |
+| ![Galerie](docs/screenshots/01-galerie.png) | Gäste-Galerie im Design „Botanischer Garten“ (Hellmodus, `v3.1.0`): freigegebene Fotos mit Uploader-Namen, Likes, Auswahl und Download. |
+| ![Events Dark Mode](docs/screenshots/02-admin-events.png) | Super-Admin-Übersicht im Dark Mode (`v3.1.0`) mit allen Events, Besitzer-Anzeige und Speicherstatistik. |
 | ![Event mit QR-Code & NFC](docs/screenshots/03-admin-event-qr.png) | Event bearbeiten: Gast-Link, NFC-Tag-Erstellung, QR-Code, Druckansicht, ZIP-Download und Sicherung. |
 | ![QR-Code Druckansicht](docs/screenshots/04-admin-druckansicht.png) | QR-Code-Druckansicht im Event-Design (hier Postkarten DIN A6 4× auf DIN A4; wahlweise auch DIN A4, DIN A5, gefaltete Tischkarten oder Visitenkarten). |
 | ![Einstellungen](docs/screenshots/05-admin-einstellungen.png) | Globale Super-Admin-Einstellungen: Basis-URL sowie Upload-Limits für maximale Bildgröße, Videogröße und Dateianzahl pro Upload. |
-| ![Galerie Dark Mode](docs/screenshots/06-galerie-darkmode.png) | Gäste-Galerie im Design „Winterzauber“ mit aktiviertem Dark Mode (`v3.0.0`). |
+| ![Galerie Dark Mode](docs/screenshots/06-galerie-darkmode.png) | Gäste-Galerie im Design „Winterzauber“ mit aktiviertem Dark Mode (`v3.1.0`). |
 
-> Alle Screenshots stammen aus einer lokalen **PixPool v3.0.0**-Demo-Instanz mit erfundenen Events, Kunden, Gästen und per Skript erzeugten Grafiken (keine echten Fotos oder Personen).
+> Alle Screenshots stammen aus einer lokalen **PixPool**-Demo-Instanz mit erfundenen Events, Kunden, Gästen und per Skript erzeugten Grafiken (keine echten Fotos oder Personen).
 
 ## Architektur & Projektstruktur
 
@@ -157,7 +156,8 @@ docker compose up -d --build
 - **Helmet 9**: Strikt konfigurierte `Content-Security-Policy`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, `Permissions-Policy`.
 - **Upload-Schutz**: Prüfung von Dateiendung **und** Magic Bytes (`JPEG`, `PNG`, `WEBP`, `HEIC/HEIF`, `MP4`, `MOV`), getrennte Größen- und Dateianzahl-Limits sowie erneute Kodierung aller Bilder über `sharp`.
 - **Session & CSRF**: Persistenter Datei-Session-Store mit `httpOnly`-Cookies, Session-Regeneration beim Admin-Login und Timing-Safe-CSRF-Prüfung auf allen zustandsändernden Endpunkten.
-- **Brute-Force-Schutz & Rate Limiting**: Mehrstufiger `BruteForceGuard` (IP + Account-Sperre mit exponentiellem Backoff ab 5 Fehlversuchen, `401`/`429` + `Retry-After`-Header für fail2ban/Reverse-Proxy-WAFs) auf `/admin/login`, `/setup-account` und dem Gäste-Login (`/e/:eventId`) sowie Rate-Limits auf Login-, Einstellungs-, Upload- und ZIP-Download-Routen.
+- **Passwort-Reset ohne Account-Enumeration**: Kunden können über `/forgot-password` einen zeitlich begrenzten (60 Min.) Einmal-Reset-Link per E-Mail anfordern; geschützt durch identische Antworten bei unbekannter E-Mail, 5-Minuten-Account-Cooldown gegen E-Mail-Bombing sowie IP-Rate-Limit.
+- **Brute-Force-Schutz & Rate Limiting**: Mehrstufiger `BruteForceGuard` (IP + Account-Sperre mit exponentiellem Backoff ab 5 Fehlversuchen, `401`/`429` + `Retry-After`-Header für fail2ban/Reverse-Proxy-WAFs) auf `/admin/login`, `/setup-account`, `/reset-password` und dem Gäste-Login (`/e/:eventId`) sowie Rate-Limits auf Login-, Passwort-Reset-, Einstellungs-, Upload- und ZIP-Download-Routen.
 
 ## Lizenz & Autor
 

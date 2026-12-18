@@ -2,7 +2,7 @@
 <div class="center-screen">
   <div class="card container-narrow stack">
     <div class="text-center">
-      <img src="/img/pixpool-icon.png?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.0.0' %>" alt="PixPool" class="login-logo" width="64" height="64">
+      <img src="/img/pixpool-icon.png?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.1.0' %>" alt="PixPool" class="login-logo" width="64" height="64">
       <h1>PixPool Login</h1>
       <p class="text-muted">Bitte melde dich an, um deine Events zu verwalten.</p>
     </div>
@@ -20,6 +20,9 @@
       </div>
       <button type="submit" class="btn btn-primary btn-block btn-lg">Anmelden</button>
     </form>
+    <div class="text-center">
+      <a href="/forgot-password" class="text-muted">Passwort vergessen?</a>
+    </div>
   </div>
 </div>
 <%- include('../partials/foot') %>

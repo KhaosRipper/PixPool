@@ -27,6 +27,9 @@ export interface CustomerUser {
   processedStripeSessionIds?: string[];
   setupTokenHash?: string;
   setupTokenExpiresAt?: string;
+  resetTokenHash?: string;
+  resetTokenExpiresAt?: string;
+  resetRequestedAt?: string;
   plan: PlanId;
   maxEvents: number;
   maxPhotos: number | null;
@@ -45,6 +48,9 @@ export interface CreateCustomerUserInput {
   processedStripeSessionIds?: string[];
   setupTokenHash?: string;
   setupTokenExpiresAt?: string;
+  resetTokenHash?: string;
+  resetTokenExpiresAt?: string;
+  resetRequestedAt?: string;
   plan?: PlanId;
   maxEvents?: number;
   maxPhotos?: number | null;
