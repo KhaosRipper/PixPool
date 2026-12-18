@@ -1,9 +1,11 @@
 <%- include('../partials/head', { title: 'Admin-Dashboard' }) %>
 <nav class="navbar">
   <div class="container">
-    <span class="brand"><img src="/img/pixpool-icon.png?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '2.0.0' %>" alt="" class="brand-logo" width="28" height="28">PixPool Admin</span>
+    <span class="brand"><img src="/img/pixpool-icon.png?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.0.0' %>" alt="" class="brand-logo" width="28" height="28">PixPool Admin</span>
     <div class="row">
-      <a href="/admin/einstellungen" class="btn btn-secondary btn-sm">Einstellungen</a>
+      <% if (typeof currentRole === 'undefined' || currentRole === 'superadmin') { %>
+        <a href="/admin/einstellungen" class="btn btn-secondary btn-sm">Einstellungen</a>
+      <% } %>
       <form method="POST" action="/admin/logout">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button class="btn btn-secondary btn-sm" type="submit">Abmelden</button>
@@ -13,9 +15,52 @@
 </nav>
 
 <div class="container mt-3">
+  <% if (typeof customerInfo !== 'undefined' && customerInfo) { %>
+    <div class="card mb-2 stack">
+      <div class="row-between text-sm">
+        <span>Angemeldet als <strong><%= customerInfo.email %></strong> · Paket: <strong><%= customerInfo.planName %></strong></span>
+        <% if (customerInfo.isExpired) { %>
+          <span class="badge badge-rejected">Hosting abgelaufen (7 Tage ZIP-Download-Kulanzfrist)</span>
+        <% } else { %>
+          <span class="text-muted">Aktiv bis: <strong><%= customerInfo.expiresFormatted %></strong></span>
+        <% } %>
+      </div>
+
+      <div class="quota-grid">
+        <div class="card-flat quota-item">
+          <div class="row-between text-sm">
+            <span>Fotos</span>
+            <strong><%= customerInfo.usedPhotos.toLocaleString('de-DE') %> / <%= customerInfo.maxPhotos !== null ? customerInfo.maxPhotos.toLocaleString('de-DE') : 'Unbegrenzt' %></strong>
+          </div>
+          <% if (customerInfo.maxPhotos !== null) { %>
+            <progress class="quota-progress" value="<%= Math.min(customerInfo.usedPhotos, customerInfo.maxPhotos) %>" max="<%= Math.max(1, customerInfo.maxPhotos) %>"></progress>
+          <% } %>
+        </div>
+
+        <div class="card-flat quota-item">
+          <div class="row-between text-sm">
+            <span>Videos</span>
+            <strong><%= customerInfo.usedVideoMinutesLabel %> / <%= customerInfo.maxVideoMinutes.toLocaleString('de-DE') %> Min.</strong>
+          </div>
+          <progress class="quota-progress" value="<%= Math.min(customerInfo.usedVideoMinutes, customerInfo.maxVideoMinutes) %>" max="<%= Math.max(1, customerInfo.maxVideoMinutes) %>"></progress>
+        </div>
+
+        <div class="card-flat quota-item">
+          <div class="row-between text-sm">
+            <span>Events</span>
+            <strong><%= customerInfo.usedEvents %> / <%= customerInfo.maxEvents %></strong>
+          </div>
+          <progress class="quota-progress" value="<%= Math.min(customerInfo.usedEvents, customerInfo.maxEvents) %>" max="<%= Math.max(1, customerInfo.maxEvents) %>"></progress>
+        </div>
+      </div>
+    </div>
+  <% } %>
+
   <div class="row-between">
     <h1 class="mt-0">Events</h1>
-    <a href="/admin/events/new" class="btn btn-primary">+ Neues Event</a>
+    <% if (typeof canCreateEvent === 'undefined' || canCreateEvent) { %>
+      <a href="/admin/events/new" class="btn btn-primary">+ Neues Event</a>
+    <% } %>
   </div>
 
   <% if (!events.length) { %>
@@ -31,6 +76,9 @@
             <% if (e.archived) { %><span class="badge badge-rejected">Archiviert</span><% } %>
           </div>
           <span class="text-muted text-sm">Design: <%= templateLabel(e.template) %></span>
+          <% if (typeof currentRole !== 'undefined' && currentRole === 'superadmin') { %>
+            <span class="text-muted text-sm">Besitzer: <%= (!e.ownerId || e.ownerId === 'superadmin') ? 'Super-Admin' : ((typeof ownerLabels !== 'undefined' && ownerLabels[e.ownerId]) || e.ownerId) %></span>
+          <% } %>
           <div class="stats">
             <span><strong><%= s.totalUploads %></strong> Uploads</span>
             <span><strong><%= s.approved %></strong> freigegeben</span>
@@ -46,5 +94,5 @@
     </div>
   <% } %>
 </div>
-<script src="/js/admin.js?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '2.0.0' %>"></script>
+<script src="/js/admin.js?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.0.0' %>"></script>
 <%- include('../partials/foot') %>

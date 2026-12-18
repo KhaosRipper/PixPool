@@ -1,0 +1,19 @@
+<%- include('../partials/head', { title: 'Buchung erfolgreich', robots: 'noindex, nofollow' }) %>
+<%- include('../partials/public-nav') %>
+<div class="center-screen">
+  <div class="card container-narrow stack text-center">
+    <div class="feature-icon" style="margin:0 auto;" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M8.5 12.5l2.5 2.5 4.5-5"/>
+      </svg>
+    </div>
+    <h1 class="mb-0">Buchung abgeschlossen</h1>
+    <p class="mb-0">Vielen Dank! Wir haben dir deinen persönlichen Zugangslink an deine E-Mail-Adresse geschickt. Bitte prüfe auch deinen Spam-Ordner.</p>
+    <div class="stack mt-2">
+      <a href="/admin/login" class="btn btn-primary btn-block">Zum Kunden-Login</a>
+      <a href="/" class="btn btn-secondary btn-block">Zur Startseite</a>
+    </div>
+  </div>
+</div>
+<%- include('../partials/public-foot') %>

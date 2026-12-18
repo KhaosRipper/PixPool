@@ -1,0 +1,670 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { after, before, test } from 'node:test';
+import sharp from 'sharp';
+import Stripe from 'stripe';
+import request from 'supertest';
+import { createApp, type PixPoolApp } from '../../src/app.js';
+import { loadConfig } from '../../src/config/env.js';
+import { createLogger } from '../../src/infrastructure/logger.js';
+import { MailService } from '../../src/infrastructure/mail/mailService.js';
+import { BackupScheduler } from '../../src/infrastructure/scheduler.js';
+import { DataStore } from '../../src/infrastructure/storage/dataStore.js';
+import { AdminAuthService } from '../../src/modules/auth/adminAuth.service.js';
+import { CustomerAuthService } from '../../src/modules/auth/customerAuth.service.js';
+import type { StripeClientLike } from '../../src/modules/billing/billing.service.js';
+import { uploadWindowOpen } from '../../src/shared/eventWindows.js';
+
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pixpool-mt-'));
+const WEBHOOK_SECRET = 'whsec_test_pixpool_secret_123456';
+let appCtx: PixPoolApp;
+let dataStore: DataStore;
+let scheduler: BackupScheduler;
+let mailService: MailService;
+let checkoutCreateCalls: Array<Record<string, unknown>> = [];
+
+function extractCsrf(html: string): string {
+  const match = html.match(/name="_csrf" value="([^"]+)"/);
+  assert.ok(match?.[1], 'CSRF token missing in HTML');
+  return match[1];
+}
+
+function makeSyntheticMp4(seconds: number): Buffer {
+  const makeBox = (type: string, payload: Buffer): Buffer => {
+    const hdr = Buffer.alloc(8);
+    hdr.writeUInt32BE(8 + payload.length, 0);
+    hdr.write(type, 4, 4, 'ascii');
+    return Buffer.concat([hdr, payload]);
+  };
+  const ftyp = makeBox('ftyp', Buffer.from('isom\0\0\x02\0isomiso2mp41', 'latin1'));
+  const mvhd = Buffer.alloc(100);
+  mvhd[0] = 0;
+  mvhd.writeUInt32BE(1000, 12);
+  mvhd.writeUInt32BE(Math.round(seconds * 1000), 16);
+  const moov = makeBox('moov', makeBox('mvhd', mvhd));
+  return Buffer.concat([ftyp, moov]);
+}
+
+function buildSignedCheckoutEvent(session: {
+  id: string;
+  email: string;
+  name?: string;
+  customer?: string;
+  plan?: string;
+  priceId?: string;
+}): { payload: string; signature: string } {
+  const payload = JSON.stringify({
+    id: `evt_${session.id}`,
+    object: 'event',
+    type: 'checkout.session.completed',
+    data: {
+      object: {
+        id: session.id,
+        object: 'checkout.session',
+        customer: session.customer ?? `cus_${session.id}`,
+        customer_details: {
+          email: session.email,
+          name: session.name ?? null,
+        },
+        ...(session.plan ? { metadata: { plan: session.plan } } : {}),
+        ...(session.priceId ? { line_items: { data: [{ price: { id: session.priceId } }] } } : {}),
+      },
+    },
+  });
+  const signature = Stripe.webhooks.generateTestHeaderString({
+    payload,
+    secret: WEBHOOK_SECRET,
+  });
+  return { payload, signature };
+}
+
+before(async () => {
+  const cfg = loadConfig({
+    NODE_ENV: 'test',
+    DATA_DIR: tmpDir,
+    ADMIN_PASSWORD: 'SuperSecretAdminPassword!',
+    SESSION_SECRET: 'multitenancy-test-secret-at-least-32-chars',
+    BASE_URL: 'http://localhost:3005',
+    STRIPE_SECRET_KEY: 'sk_test_mock_key',
+    STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+    STRIPE_PRICE_ID_LITE: 'price_test_lite',
+    STRIPE_PRICE_ID_PLUS: 'price_test_plus',
+    STRIPE_PRICE_ID_PREMIUM: 'price_test_premium',
+    DEFAULT_EVENT_DURATION_DAYS: '60',
+  });
+  const logger = createLogger('silent');
+  dataStore = new DataStore(cfg);
+  const adminAuth = new AdminAuthService(dataStore, cfg);
+  await adminAuth.ensureMigrated();
+  scheduler = new BackupScheduler(dataStore, logger);
+  mailService = new MailService(cfg, logger);
+
+  const mockStripeClient: StripeClientLike = {
+    checkout: {
+      sessions: {
+        create: async (params) => {
+          checkoutCreateCalls.push(params as unknown as Record<string, unknown>);
+          return {
+            id: 'cs_test_checkout_redirect',
+            url: 'https://checkout.stripe.com/c/pay/cs_test_checkout_redirect',
+          };
+        },
+      },
+    },
+    webhooks: Stripe.webhooks,
+  };
+
+  appCtx = createApp({
+    cfg,
+    logger,
+    dataStore,
+    adminAuth,
+    scheduler,
+    mailService,
+    stripeClient: mockStripeClient,
+    disableRateLimits: true,
+  });
+});
+
+after(() => {
+  appCtx.close();
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+test('Stripe checkout creation enforces CSRF, plan selection, legal consent, invoice_creation, and redirects', async () => {
+  checkoutCreateCalls = [];
+  const agent = request.agent(appCtx.app);
+  const landingPage = await agent.get('/').expect(200);
+  const csrf = extractCsrf(landingPage.text);
+
+  await agent.post('/api/billing/create-checkout').type('form').send({}).expect(403);
+
+  // Invalid or missing plan / missing required checkboxes rejected with 400
+  await agent
+    .post('/api/billing/create-checkout')
+    .type('form')
+    .send({
+      _csrf: csrf,
+      email: 'buyer@example.com',
+      plan: 'invalid',
+      acceptLegal: 'true',
+    })
+    .expect(400);
+
+  await agent
+    .post('/api/billing/create-checkout')
+    .type('form')
+    .send({ _csrf: csrf, email: 'buyer@example.com', plan: 'plus' })
+    .expect(400);
+
+  await agent
+    .post('/api/billing/create-checkout')
+    .type('form')
+    .send({ _csrf: csrf, email: 'buyer@example.com', plan: 'plus', acceptLegal: 'false' })
+    .expect(400);
+
+  const res = await agent
+    .post('/api/billing/create-checkout')
+    .type('form')
+    .send({
+      _csrf: csrf,
+      plan: 'plus',
+      email: 'buyer@example.com',
+      acceptLegal: 'true',
+    })
+    .expect(303);
+
+  assert.equal(res.headers.location, 'https://checkout.stripe.com/c/pay/cs_test_checkout_redirect');
+  assert.equal(checkoutCreateCalls.length, 1);
+  assert.equal(checkoutCreateCalls[0]?.customer_email, 'buyer@example.com');
+  assert.deepEqual(checkoutCreateCalls[0]?.line_items, [{ price: 'price_test_plus', quantity: 1 }]);
+  assert.deepEqual(checkoutCreateCalls[0]?.metadata, { plan: 'plus' });
+  assert.deepEqual(checkoutCreateCalls[0]?.invoice_creation, { enabled: true });
+  assert.deepEqual(checkoutCreateCalls[0]?.automatic_tax, { enabled: false });
+  assert.equal(checkoutCreateCalls[0]?.success_url, 'http://localhost:3005/buchung/erfolg');
+  assert.equal(checkoutCreateCalls[0]?.cancel_url, 'http://localhost:3005/buchung/abbruch');
+});
+
+test('Public landing page shows 3-column pricing table, UStG note, booking pages, and German legal pages', async () => {
+  const landing = await request(appCtx.app).get('/').expect(200);
+  assert.ok(landing.headers['content-security-policy']);
+  assert.match(
+    landing.text,
+    /Alle Fotos &amp; Videos eurer Feier an einem Ort – ohne App-Download\./
+  );
+  assert.match(landing.text, /Lite/);
+  assert.match(landing.text, /14,90 €/);
+  assert.match(landing.text, /Plus/);
+  assert.match(landing.text, /Beliebt/);
+  assert.match(landing.text, /29,90 €/);
+  assert.match(landing.text, /Premium/);
+  assert.match(landing.text, /49,90 €/);
+  assert.match(
+    landing.text,
+    /Endpreise\. Gemäß § 19 UStG wird keine Umsatzsteuer berechnet \(Kleinunternehmerregelung\)\./
+  );
+  assert.match(landing.text, /action="\/api\/billing\/create-checkout"/);
+  assert.match(landing.text, /name="acceptLegal"/);
+  assert.match(landing.text, /Powered by PixPool – Open Source unter MIT-Lizenz/);
+  assert.match(landing.text, /\/impressum/);
+  assert.match(landing.text, /\/datenschutz/);
+  assert.match(landing.text, /\/agb/);
+  assert.match(landing.text, /\/avv/);
+
+  const success = await request(appCtx.app).get('/buchung/erfolg').expect(200);
+  assert.match(success.text, /Vielen Dank! Wir haben dir deinen persönlichen Zugangslink/);
+
+  const cancel = await request(appCtx.app).get('/buchung/abbruch').expect(200);
+  assert.match(cancel.text, /Zurück zur Buchung/);
+
+  const impressum = await request(appCtx.app).get('/impressum').expect(200);
+  assert.match(impressum.text, /§ 5 Digitale-Dienste-Gesetz \(DDG\)/);
+  assert.match(impressum.text, /\[DEIN NAME \/ FIRMA\]/);
+  assert.match(impressum.text, /\[ADRESSE\]/);
+  assert.match(impressum.text, /\[E-MAIL\]/);
+  assert.match(impressum.text, /\[UST-ID \/ KLEINUNTERNEHMER-HINWEIS\]/);
+
+  const datenschutz = await request(appCtx.app).get('/datenschutz').expect(200);
+  assert.match(datenschutz.text, /Datenschutzerklärung/);
+  assert.match(datenschutz.text, /Stripe/);
+
+  const agb = await request(appCtx.app).get('/agb').expect(200);
+  assert.match(agb.text, /§ 19 UStG/);
+  assert.match(agb.text, /Kulanzfrist von 7 Tagen/);
+
+  const avv = await request(appCtx.app).get('/avv').expect(200);
+  assert.match(avv.text, /Art\. 28 DSGVO/);
+});
+
+test('Stripe webhook verifies signature, is idempotent, provisions user + event + setup mail', async () => {
+  // Invalid signature rejected
+  await request(appCtx.app)
+    .post('/api/webhooks/stripe')
+    .set('Content-Type', 'application/json')
+    .set('stripe-signature', 't=123,v1=invalidsig')
+    .send(
+      JSON.stringify({ id: 'evt_bad', type: 'checkout.session.completed', data: { object: {} } })
+    )
+    .expect(400);
+
+  const { payload, signature } = buildSignedCheckoutEvent({
+    id: 'cs_test_alpha_1',
+    email: 'Alice.Meyer@Example.com',
+    name: 'Alice Meyer',
+    plan: 'plus',
+  });
+
+  // Valid webhook provisions customer A + 1 default event with Plus plan limits (12 months)
+  const beforeMs = Date.now();
+  const okRes = await request(appCtx.app)
+    .post('/api/webhooks/stripe')
+    .set('Content-Type', 'application/json')
+    .set('stripe-signature', signature)
+    .send(payload)
+    .expect(200);
+  assert.deepEqual(okRes.body, { received: true });
+
+  const user = await dataStore.getUserByEmail('alice.meyer@example.com');
+  assert.ok(user);
+  assert.equal(user.name, 'Alice Meyer');
+  assert.equal(user.plan, 'plus');
+  assert.equal(user.maxEvents, 1);
+  assert.equal(user.maxPhotos, 5000);
+  assert.equal(user.maxVideoMinutes, 300);
+  const diffDays = (new Date(user.expiresAt).getTime() - beforeMs) / (1000 * 60 * 60 * 24);
+  assert.ok(diffDays >= 364 && diffDays <= 367, `Expected ~12 months expiry, got ${diffDays}d`);
+  assert.ok(user.setupTokenHash);
+  assert.ok(user.setupTokenExpiresAt);
+
+  const eventsA = await dataStore.getEventsByOwner(user.id);
+  assert.equal(eventsA.length, 1);
+  assert.equal(eventsA[0]!.name, 'Event von Alice Meyer');
+
+  assert.equal(mailService.sentMails.length, 1);
+  assert.equal(mailService.sentMails[0]!.planName, 'Plus');
+  assert.equal(mailService.sentMails[0]!.priceFormatted, '29,90 €');
+  assert.equal(mailService.sentMails[0]!.guestPassword, eventsA[0]!.password);
+  const setupUrlA = mailService.sentMails[0]!.setupUrl;
+  assert.match(setupUrlA, /\/setup-account\?token=[0-9a-f]{64}$/);
+
+  // Idempotency: replay exact same webhook session -> no duplicate user/event/mail
+  await request(appCtx.app)
+    .post('/api/webhooks/stripe')
+    .set('Content-Type', 'application/json')
+    .set('stripe-signature', signature)
+    .send(payload)
+    .expect(200);
+
+  assert.equal((await dataStore.listUsers()).length, 1);
+  assert.equal((await dataStore.getEventsByOwner(user.id)).length, 1);
+  assert.equal(mailService.sentMails.length, 1);
+
+  // Account setup flow via token
+  const token = new URL(setupUrlA).searchParams.get('token')!;
+  const agentA = request.agent(appCtx.app);
+
+  // Invalid token rejected
+  await agentA.get('/setup-account?token=deadbeef').expect(400);
+
+  // Valid GET setup page
+  const setupPage = await agentA.get(`/setup-account?token=${token}`).expect(200);
+  const setupCsrf = extractCsrf(setupPage.text);
+
+  // Password too short rejected
+  await agentA
+    .post('/setup-account')
+    .type('form')
+    .send({ _csrf: setupCsrf, token, password: 'short', passwordRepeat: 'short' })
+    .expect(400);
+
+  // Valid setup logs customer in directly and clears setup token
+  await agentA
+    .post('/setup-account')
+    .type('form')
+    .send({
+      _csrf: setupCsrf,
+      token,
+      password: 'AliceSecurePassword1!',
+      passwordRepeat: 'AliceSecurePassword1!',
+    })
+    .expect(302)
+    .expect('location', '/admin');
+
+  const updatedUser = await dataStore.getUserById(user.id);
+  assert.ok(updatedUser?.passwordHash);
+  assert.equal(updatedUser.setupTokenHash, undefined);
+
+  // Setup token cannot be reused
+  await request(appCtx.app).get(`/setup-account?token=${token}`).expect(400);
+
+  // Second purchase by Alice extends expiry & quotas while keeping 1 customer event
+  const secondPurchase = buildSignedCheckoutEvent({
+    id: 'cs_test_alpha_2',
+    email: 'alice.meyer@example.com',
+    name: 'Alice Meyer',
+    plan: 'lite',
+  });
+  await request(appCtx.app)
+    .post('/api/webhooks/stripe')
+    .set('Content-Type', 'application/json')
+    .set('stripe-signature', secondPurchase.signature)
+    .send(secondPurchase.payload)
+    .expect(200);
+
+  const userAfterSecond = await dataStore.getUserById(user.id);
+  assert.equal(userAfterSecond?.maxEvents, 1);
+  assert.equal(userAfterSecond?.maxPhotos, 6500);
+  assert.equal(userAfterSecond?.maxVideoMinutes, 330);
+  assert.equal((await dataStore.getEventsByOwner(user.id)).length, 1);
+});
+
+test('Expired setup token cannot be used', async () => {
+  const customerAuth = new CustomerAuthService(dataStore);
+  const past = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
+  const { rawToken, tokenHash, expiresAt } = customerAuth.generateSetupToken(7, past);
+
+  await dataStore.createUser({
+    email: 'expired-token@example.com',
+    stripeSessionId: 'cs_expired_tok',
+    setupTokenHash: tokenHash,
+    setupTokenExpiresAt: expiresAt,
+    expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+  });
+
+  await request(appCtx.app).get(`/setup-account?token=${rawToken}`).expect(400);
+});
+
+test('Multi-tenancy isolation, quotas, and superadmin access work strictly', async () => {
+  // Provision Customer B via webhook & set password
+  const hookB = buildSignedCheckoutEvent({
+    id: 'cs_test_beta_1',
+    email: 'bob@example.com',
+    name: 'Bob',
+  });
+  await request(appCtx.app)
+    .post('/api/webhooks/stripe')
+    .set('Content-Type', 'application/json')
+    .set('stripe-signature', hookB.signature)
+    .send(hookB.payload)
+    .expect(200);
+
+  const bobUser = (await dataStore.getUserByEmail('bob@example.com'))!;
+  const bobEvents = await dataStore.getEventsByOwner(bobUser.id);
+  assert.equal(bobEvents.length, 1);
+  const bobEventId = bobEvents[0]!.id;
+
+  const bobSetupUrl = mailService.sentMails.find((m) => m.to === 'bob@example.com')!.setupUrl;
+  const bobToken = new URL(bobSetupUrl).searchParams.get('token')!;
+  const agentB = request.agent(appCtx.app);
+  const setupPageB = await agentB.get(`/setup-account?token=${bobToken}`).expect(200);
+  await agentB
+    .post('/setup-account')
+    .type('form')
+    .send({
+      _csrf: extractCsrf(setupPageB.text),
+      token: bobToken,
+      password: 'BobPassword123!',
+      passwordRepeat: 'BobPassword123!',
+    })
+    .expect(302)
+    .expect('location', '/admin');
+
+  // Create Super-Admin event directly
+  const superAdminEvent = await dataStore.createEvent({
+    name: 'SuperAdmin Private Event',
+    template: 'midnight-gala',
+    password: 'sa1',
+  });
+
+  // Alice logs in explicitly via /admin/login with email + password
+  const aliceUser = (await dataStore.getUserByEmail('alice.meyer@example.com'))!;
+  const aliceEvents = await dataStore.getEventsByOwner(aliceUser.id);
+  const agentA = request.agent(appCtx.app);
+  const loginA = await agentA.get('/admin/login').expect(200);
+  await agentA
+    .post('/admin/login')
+    .type('form')
+    .send({
+      _csrf: extractCsrf(loginA.text),
+      email: 'alice.meyer@example.com',
+      password: 'AliceSecurePassword1!',
+    })
+    .expect(302)
+    .expect('location', '/admin');
+
+  // Alice dashboard shows only her events, hides global settings
+  const dashA = await agentA.get('/admin').expect(200);
+  assert.match(dashA.text, new RegExp(aliceEvents[0]!.id));
+  assert.doesNotMatch(dashA.text, new RegExp(bobEventId));
+  assert.doesNotMatch(dashA.text, new RegExp(superAdminEvent.id));
+  assert.doesNotMatch(dashA.text, /\/admin\/einstellungen/);
+
+  // Alice is forbidden from accessing /admin/einstellungen
+  await agentA.get('/admin/einstellungen').expect(403);
+  await agentA
+    .post('/admin/einstellungen/uploads')
+    .type('form')
+    .send({ _csrf: extractCsrf(dashA.text), maxImageMb: '10', maxVideoMb: '50', maxFiles: '10' })
+    .expect(403);
+
+  // Alice is forbidden from accessing Bob's or Super-Admin's events
+  await agentA.get(`/admin/events/${bobEventId}`).expect(403);
+  await agentA.get(`/admin/events/${bobEventId}/moderate`).expect(403);
+  await agentA.get(`/admin/events/${bobEventId}/print`).expect(403);
+  await agentA.get(`/admin/events/${bobEventId}/nfc.ndef`).expect(403);
+  await agentA.get(`/admin/events/${bobEventId}/download-all`).expect(403);
+  await agentA
+    .post(`/admin/events/${bobEventId}/delete`)
+    .type('form')
+    .send({ _csrf: extractCsrf(dashA.text) })
+    .expect(403);
+  await agentA.get(`/admin/events/${superAdminEvent.id}`).expect(403);
+
+  // Alice quota check: already has 2 events for maxEvents = 2 -> cannot create more
+  await agentA.get('/admin/events/new').expect(403);
+  await agentA
+    .post('/admin/events')
+    .type('form')
+    .send({ _csrf: extractCsrf(dashA.text), name: 'Overflow', password: 'abc' })
+    .expect(403);
+
+  // Alice CAN access her own event
+  await agentA.get(`/admin/events/${aliceEvents[0]!.id}`).expect(200);
+
+  // Super-Admin logs in without email, sees ALL events + owner labels + /admin/einstellungen
+  const superAgent = request.agent(appCtx.app);
+  const saLogin = await superAgent.get('/admin/login').expect(200);
+  await superAgent
+    .post('/admin/login')
+    .type('form')
+    .send({ _csrf: extractCsrf(saLogin.text), email: '', password: 'SuperSecretAdminPassword!' })
+    .expect(302)
+    .expect('location', '/admin');
+
+  const saDash = await superAgent.get('/admin').expect(200);
+  assert.match(saDash.text, new RegExp(aliceEvents[0]!.id));
+  assert.match(saDash.text, new RegExp(bobEventId));
+  assert.match(saDash.text, new RegExp(superAdminEvent.id));
+  assert.match(saDash.text, /alice\.meyer@example\.com/);
+  await superAgent.get('/admin/einstellungen').expect(200);
+});
+
+test('Scheduler locks uploads upon expiry and deletes events after 7-day grace period', async () => {
+  const baseNow = new Date('2026-06-01T12:00:00.000Z');
+  const expiryIso = new Date('2026-06-01T00:00:00.000Z').toISOString();
+
+  const user = await dataStore.createUser({
+    email: 'expiry-check@example.com',
+    stripeSessionId: 'cs_expiry_check',
+    passwordHash: (await dataStore.getUserByEmail('alice.meyer@example.com'))!.passwordHash!,
+    expiresAt: expiryIso,
+  });
+
+  const ev = await dataStore.createEvent({
+    name: 'Ablauf Test Event',
+    template: 'winter-wonder',
+    password: 'pass',
+    ownerId: user.id,
+  });
+
+  // 12 hours after expiry -> still inside 7-day grace period
+  const insideGrace = await scheduler.processExpiredAccounts(baseNow);
+  assert.ok(insideGrace.lockedEvents >= 1);
+  assert.equal(insideGrace.deletedEvents, 0);
+
+  const lockedEv = await dataStore.getEvent(ev.id);
+  assert.ok(lockedEv);
+  assert.equal(lockedEv.uploadWindow.end, expiryIso);
+  assert.equal(uploadWindowOpen(lockedEv, baseNow), false);
+
+  // Customer can still log in and download ZIP during 7-day grace period
+  const agent = request.agent(appCtx.app);
+  const loginRes = await agent.get('/admin/login').expect(200);
+  await agent
+    .post('/admin/login')
+    .type('form')
+    .send({
+      _csrf: extractCsrf(loginRes.text),
+      email: 'expiry-check@example.com',
+      password: 'AliceSecurePassword1!',
+    })
+    .expect(302);
+
+  const zipRes = await agent.get(`/admin/events/${ev.id}/download-all`).expect(200);
+  assert.match(String(zipRes.headers['content-type']), /application\/zip/);
+
+  // 8 days after expiry -> grace period elapsed, event deleted
+  const afterGraceDate = new Date('2026-06-09T12:00:00.000Z');
+  const afterGrace = await scheduler.processExpiredAccounts(afterGraceDate);
+  assert.ok(afterGrace.deletedEvents >= 1);
+  assert.equal(await dataStore.getEvent(ev.id), null);
+});
+
+test('Guest uploads enforce photo count and video duration quotas and dashboard displays progress', async () => {
+  // Provision Premium user via priceId fallback & verify maxPhotos = null
+  const premHook = buildSignedCheckoutEvent({
+    id: 'cs_test_prem_quota',
+    email: 'premium-quota@example.com',
+    name: 'Paula Premium',
+    priceId: 'price_test_premium',
+  });
+  await request(appCtx.app)
+    .post('/api/webhooks/stripe')
+    .set('Content-Type', 'application/json')
+    .set('stripe-signature', premHook.signature)
+    .send(premHook.payload)
+    .expect(200);
+
+  const premUser = (await dataStore.getUserByEmail('premium-quota@example.com'))!;
+  assert.equal(premUser.plan, 'premium');
+  assert.equal(premUser.maxPhotos, null);
+  assert.equal(premUser.maxVideoMinutes, 720);
+
+  // Create customer with tight quotas: maxPhotos=2, maxVideoMinutes=1 (60s)
+  const passwordHash = (await dataStore.getUserByEmail('alice.meyer@example.com'))!.passwordHash!;
+  const quotaUser = await dataStore.createUser({
+    email: 'quota-limited@example.com',
+    stripeSessionId: 'cs_quota_limited',
+    passwordHash,
+    plan: 'lite',
+    maxPhotos: 2,
+    maxVideoMinutes: 1,
+    expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+  });
+  const quotaEvent = await dataStore.createEvent({
+    name: 'Quota Event',
+    template: 'modern-minimal',
+    password: 'pass',
+    ownerId: quotaUser.id,
+    autoApprove: true,
+  });
+
+  const guestAgent = request.agent(appCtx.app);
+  await guestAgent.get(`/e/${quotaEvent.id}?pwd=pass`).expect(302);
+  const namePage = await guestAgent.get(`/e/${quotaEvent.id}`).expect(200);
+  await guestAgent
+    .post(`/e/${quotaEvent.id}/name`)
+    .type('form')
+    .send({ _csrf: extractCsrf(namePage.text), firstName: 'Tim', lastName: 'Gast' })
+    .expect(302);
+
+  const uploadPage = await guestAgent.get(`/e/${quotaEvent.id}/upload`).expect(200);
+  const csrf = extractCsrf(uploadPage.text);
+
+  const realPng = await sharp({
+    create: { width: 16, height: 16, channels: 3, background: { r: 30, g: 90, b: 140 } },
+  })
+    .png()
+    .toBuffer();
+
+  // Batch of 3 photos when maxPhotos = 2 is rejected before saving (0 of 3)
+  const batchRejectRes = await guestAgent
+    .post(`/e/${quotaEvent.id}/upload`)
+    .field('_csrf', csrf)
+    .attach('photos', realPng, 'p1.png')
+    .attach('photos', realPng, 'p2.png')
+    .attach('photos', realPng, 'p3.png')
+    .expect(200);
+
+  assert.match(batchRejectRes.text, /0 von 3 Dateien hochgeladen/);
+  assert.match(batchRejectRes.text, /Das Foto-Kontingent für dieses Event ist leider erreicht\./);
+
+  // Batch of 2 photos fits within maxPhotos = 2
+  const photoRes = await guestAgent
+    .post(`/e/${quotaEvent.id}/upload`)
+    .field('_csrf', csrf)
+    .attach('photos', realPng, 'p1.png')
+    .attach('photos', realPng, 'p2.png')
+    .expect(200);
+
+  assert.match(photoRes.text, /2 von 2 Dateien hochgeladen/);
+
+  // 3rd single photo exceeds quota
+  const extraPhotoRes = await guestAgent
+    .post(`/e/${quotaEvent.id}/upload`)
+    .field('_csrf', csrf)
+    .attach('photos', realPng, 'p3.png')
+    .expect(200);
+
+  assert.match(extraPhotoRes.text, /0 von 1 Dateien hochgeladen/);
+  assert.match(extraPhotoRes.text, /Das Foto-Kontingent für dieses Event ist leider erreicht\./);
+
+  // Upload 40s MP4 + 30s MP4 when maxVideoMinutes = 1 (60s) -> 40s succeeds, 30s rejected
+  const vid40 = makeSyntheticMp4(40);
+  const vid30 = makeSyntheticMp4(30);
+  const videoRes = await guestAgent
+    .post(`/e/${quotaEvent.id}/upload`)
+    .field('_csrf', csrf)
+    .attach('photos', vid40, 'clip40.mp4')
+    .attach('photos', vid30, 'clip30.mp4')
+    .expect(200);
+
+  assert.match(videoRes.text, /1 von 2 Dateien hochgeladen/);
+  assert.match(videoRes.text, /Das Video-Zeitlimit für dieses Event ist erreicht\./);
+
+  const stats = await dataStore.getEventStats(quotaEvent.id);
+  assert.equal(stats.photoCount, 2);
+  assert.equal(stats.videoCount, 1);
+  assert.equal(stats.totalVideoSeconds, 40);
+
+  // Customer dashboard shows quota progress bars & formatted usage
+  const custAgent = request.agent(appCtx.app);
+  const loginPage = await custAgent.get('/admin/login').expect(200);
+  await custAgent
+    .post('/admin/login')
+    .type('form')
+    .send({
+      _csrf: extractCsrf(loginPage.text),
+      email: 'quota-limited@example.com',
+      password: 'AliceSecurePassword1!',
+    })
+    .expect(302);
+
+  const dash = await custAgent.get('/admin').expect(200);
+  assert.match(dash.text, /Paket: <strong>Lite<\/strong>/);
+  assert.match(dash.text, /Aktiv bis:/);
+  assert.match(dash.text, /<strong>2 \/ 2<\/strong>/);
+  assert.match(dash.text, /<strong>0,7 \/ 1 Min\.<\/strong>/);
+});

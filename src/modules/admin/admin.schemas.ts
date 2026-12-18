@@ -5,6 +5,11 @@ import { isValidTemplate, TEMPLATES } from '../../config/templates.js';
 import type { CreateEventInput } from '../../domain/types.js';
 import { stripControlChars } from '../../shared/sanitize.js';
 
+export const loginSchema = z.object({
+  email: z.string().trim().optional().default(''),
+  password: z.string().min(1, 'Bitte Passwort eingeben.'),
+});
+
 export const domainSchema = z
   .string()
   .trim()

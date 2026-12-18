@@ -4,8 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#96691a">
-<meta name="robots" content="noindex, nofollow">
-<% const _v = typeof APP_VERSION !== 'undefined' ? APP_VERSION : '2.0.0'; %>
+<meta name="robots" content="<%= typeof robots !== 'undefined' ? robots : 'noindex, nofollow' %>">
+<% if (typeof description !== 'undefined' && description) { %>
+<meta name="description" content="<%= description %>">
+<% } %>
+<% const _v = typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.0.0'; %>
 <link rel="icon" type="image/png" href="/img/pixpool-icon.png?v=<%= _v %>">
 <link rel="apple-touch-icon" href="/img/pixpool-icon.png?v=<%= _v %>">
 <title><%= typeof title !== 'undefined' ? title + ' – PixPool' : 'PixPool' %></title>

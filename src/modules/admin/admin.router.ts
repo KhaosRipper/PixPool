@@ -1,21 +1,30 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { Router, type Response } from 'express';
+import { Router, type Request, type Response } from 'express';
+import { z } from 'zod';
 import { UPLOAD_LIMITS_BOUNDS, type AppConfig } from '../../config/env.js';
+import { PLANS } from '../../config/plans.js';
 import { getTemplateLabel, TEMPLATES } from '../../config/templates.js';
+import type { EventConfig } from '../../domain/types.js';
 import { streamZip } from '../../infrastructure/media/zipStream.js';
 import type { DataStore } from '../../infrastructure/storage/dataStore.js';
 import {
-  requireAdmin,
+  assertEventAccess,
+  getSessionRole,
+  requireAuth,
+  requireSuperAdmin,
   validateGuestFolderParam,
   validateUuidParam,
 } from '../../middleware/auth.js';
 import { ensureCsrfToken, verifyCsrfToken } from '../../middleware/csrf.js';
+import { AppError } from '../../middleware/errorHandler.js';
 import type { RateLimiters } from '../../middleware/rateLimit.js';
 import type { AdminAuthService } from '../auth/adminAuth.service.js';
+import type { CustomerAuthService } from '../auth/customerAuth.service.js';
 import {
   bulkActionSchema,
   domainSchema,
+  loginSchema,
   parseEventForm,
   passwordChangeSchema,
   uploadLimitsSchema,
@@ -28,22 +37,26 @@ const STATUS_LABELS: Record<string, string> = {
   rejected: 'abgelehnt',
 };
 
+const loginEmailSchema = z.string().trim().email();
+
 export interface AdminRouterDeps {
   cfg: AppConfig;
   dataStore: DataStore;
   adminAuth: AdminAuthService;
+  customerAuth: CustomerAuthService;
   adminService: AdminService;
   limiters: RateLimiters;
 }
 
 export function createAdminRouter(deps: AdminRouterDeps): Router {
-  const { cfg, dataStore, adminAuth, adminService, limiters } = deps;
+  const { cfg, dataStore, adminAuth, customerAuth, adminService, limiters } = deps;
   const router = Router();
 
   router.use(ensureCsrfToken);
-  router.use((_req, res, next) => {
+  router.use((req, res, next) => {
     res.locals.templateLabel = getTemplateLabel;
     res.locals.statusLabel = (status: string) => STATUS_LABELS[status] ?? status;
+    res.locals.currentRole = getSessionRole(req);
     next();
   });
 
@@ -51,18 +64,101 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
   router.param('photoId', validateUuidParam);
   router.param('guestFolder', validateGuestFolderParam);
 
+  async function loadAuthorizedEvent(req: Request): Promise<EventConfig> {
+    const id = String(req.params.id ?? '');
+    const event = await dataStore.getEvent(id);
+    if (!event) {
+      throw new AppError(404, 'Nicht gefunden', 'Event existiert nicht.');
+    }
+    assertEventAccess(req, event);
+    return event;
+  }
+
+  async function assertCustomerCanCreateEvent(req: Request): Promise<string | undefined> {
+    const role = getSessionRole(req);
+    if (role === 'superadmin') return undefined;
+
+    const user = req.session.userId ? await dataStore.getUserById(req.session.userId) : null;
+    if (!user) {
+      throw new AppError(403, 'Zugriff verweigert', 'Benutzerkonto nicht gefunden.');
+    }
+    if (new Date(user.expiresAt).getTime() < Date.now()) {
+      throw new AppError(
+        403,
+        'Hosting abgelaufen',
+        'Dein Hosting-Zeitraum ist abgelaufen. Neue Events können nicht mehr angelegt werden.'
+      );
+    }
+    const owned = await dataStore.getEventsByOwner(user.id);
+    if (owned.length >= user.maxEvents) {
+      throw new AppError(
+        403,
+        'Event-Limit erreicht',
+        `Dein gebuchtes Paket erlaubt maximal ${user.maxEvents} Event(s).`
+      );
+    }
+    return user.id;
+  }
+
   router.get('/login', (req, res) => {
-    if (req.session.isAdmin) {
+    if (getSessionRole(req) !== null) {
       res.redirect('/admin');
       return;
     }
-    res.render('admin/login', { error: null });
+    const checkout = req.query.checkout;
+    const notice =
+      checkout === 'success'
+        ? 'Zahlung erfolgreich! Wir haben dir einen Link zur Account-Einrichtung per E-Mail gesendet.'
+        : checkout === 'cancelled'
+          ? 'Der Zahlungsvorgang wurde abgebrochen.'
+          : null;
+    res.render('admin/login', { error: null, email: '', notice });
   });
 
   router.post('/login', limiters.loginLimiter, verifyCsrfToken, async (req, res) => {
-    const body = (req.body ?? {}) as Record<string, unknown>;
-    const valid = await adminAuth.verifyPassword(body.password);
-    if (valid) {
+    const parsed = loginSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.render('admin/login', {
+        error: parsed.error.issues[0]?.message ?? 'Ungültige Zugangsdaten.',
+        email: '',
+        notice: null,
+      });
+      return;
+    }
+
+    const { email, password } = parsed.data;
+    if (!email) {
+      const valid = await adminAuth.verifyPassword(password);
+      if (valid) {
+        req.session.regenerate((err) => {
+          if (err) {
+            res
+              .status(500)
+              .render('error', { title: 'Fehler', message: 'Anmeldung fehlgeschlagen.' });
+            return;
+          }
+          req.session.isAdmin = true;
+          req.session.role = 'superadmin';
+          delete req.session.userId;
+          res.redirect('/admin');
+        });
+        return;
+      }
+      res.render('admin/login', { error: 'Falsches Passwort.', email: '', notice: null });
+      return;
+    }
+
+    if (!loginEmailSchema.safeParse(email).success) {
+      res.render('admin/login', {
+        error: 'Bitte eine gültige E-Mail-Adresse eingeben.',
+        email,
+        notice: null,
+      });
+      return;
+    }
+
+    const customer = await customerAuth.verifyCustomerLogin(email, password);
+    if (customer) {
       req.session.regenerate((err) => {
         if (err) {
           res
@@ -70,23 +166,83 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
             .render('error', { title: 'Fehler', message: 'Anmeldung fehlgeschlagen.' });
           return;
         }
-        req.session.isAdmin = true;
+        req.session.isAdmin = false;
+        req.session.role = 'customer';
+        req.session.userId = customer.id;
         res.redirect('/admin');
       });
       return;
     }
-    res.render('admin/login', { error: 'Falsches Passwort.' });
+
+    res.render('admin/login', {
+      error: 'E-Mail oder Passwort ungültig.',
+      email,
+      notice: null,
+    });
   });
 
-  router.post('/logout', requireAdmin, verifyCsrfToken, (req, res) => {
+  router.post('/logout', requireAuth, verifyCsrfToken, (req, res) => {
     req.session.destroy(() => res.redirect('/admin/login'));
   });
 
-  router.use(requireAdmin);
+  router.use(requireAuth);
 
-  router.get('/', async (_req, res) => {
-    const events = await adminService.listEventsWithStats();
-    res.render('admin/dashboard', { events });
+  router.get('/', async (req, res) => {
+    const role = getSessionRole(req);
+    if (role === 'superadmin') {
+      const [events, users] = await Promise.all([
+        adminService.listEventsWithStats(),
+        dataStore.listUsers(),
+      ]);
+      const ownerLabels: Record<string, string> = {};
+      for (const u of users) {
+        ownerLabels[u.id] = u.name ? `${u.name} (${u.email})` : u.email;
+      }
+      res.render('admin/dashboard', {
+        events,
+        ownerLabels,
+        customerInfo: null,
+        canCreateEvent: true,
+      });
+      return;
+    }
+
+    const user = req.session.userId ? await dataStore.getUserById(req.session.userId) : null;
+    if (!user) {
+      req.session.destroy(() => res.redirect('/admin/login'));
+      return;
+    }
+
+    const events = await adminService.listEventsWithStats(user.id);
+    const isExpired = new Date(user.expiresAt).getTime() < Date.now();
+    const usedPhotos = events.reduce((sum, x) => sum + x.stats.photoCount, 0);
+    const usedVideoSeconds = events.reduce((sum, x) => sum + x.stats.totalVideoSeconds, 0);
+    const usedVideoMinutes = Math.round((usedVideoSeconds / 60) * 10) / 10;
+    const expiresFormatted = new Date(user.expiresAt).toLocaleDateString('de-DE', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+
+    res.render('admin/dashboard', {
+      events,
+      ownerLabels: {},
+      customerInfo: {
+        email: user.email,
+        planName: PLANS[user.plan].name,
+        maxEvents: user.maxEvents,
+        usedEvents: events.length,
+        usedPhotos,
+        maxPhotos: user.maxPhotos,
+        usedVideoMinutes,
+        usedVideoMinutesLabel: usedVideoMinutes.toLocaleString('de-DE'),
+        maxVideoMinutes: user.maxVideoMinutes,
+        expiresAt: user.expiresAt,
+        expiresFormatted,
+        isExpired,
+      },
+      canCreateEvent: !isExpired && events.length < user.maxEvents,
+    });
   });
 
   async function renderSettings(res: Response, overrides: Record<string, unknown> = {}) {
@@ -106,12 +262,13 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
     });
   }
 
-  router.get('/einstellungen', async (_req, res) => {
+  router.get('/einstellungen', requireSuperAdmin, async (_req, res) => {
     await renderSettings(res);
   });
 
   router.post(
     '/einstellungen/domain',
+    requireSuperAdmin,
     limiters.settingsLimiter,
     verifyCsrfToken,
     async (req, res) => {
@@ -131,6 +288,7 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
 
   router.post(
     '/einstellungen/passwort',
+    requireSuperAdmin,
     limiters.settingsLimiter,
     verifyCsrfToken,
     async (req, res) => {
@@ -158,6 +316,7 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
 
   router.post(
     '/einstellungen/uploads',
+    requireSuperAdmin,
     limiters.settingsLimiter,
     verifyCsrfToken,
     async (req, res) => {
@@ -177,7 +336,8 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
     }
   );
 
-  router.get('/events/new', (_req, res) => {
+  router.get('/events/new', async (req, res) => {
+    await assertCustomerCanCreateEvent(req);
     res.render('admin/event-form', {
       mode: 'create',
       event: {
@@ -195,21 +355,17 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
   });
 
   router.post('/events', verifyCsrfToken, async (req, res) => {
-    const event = await adminService.createEvent(
-      parseEventForm((req.body ?? {}) as Record<string, unknown>)
-    );
+    const ownerId = await assertCustomerCanCreateEvent(req);
+    const formInput = parseEventForm((req.body ?? {}) as Record<string, unknown>);
+    const event = await adminService.createEvent({
+      ...formInput,
+      ...(ownerId ? { ownerId } : {}),
+    });
     res.redirect(`/admin/events/${event.id}`);
   });
 
   router.get('/events/:id', async (req, res) => {
-    const id = String(req.params.id ?? '');
-    const event = await dataStore.getEvent(id);
-    if (!event) {
-      res
-        .status(404)
-        .render('error', { title: 'Nicht gefunden', message: 'Event existiert nicht.' });
-      return;
-    }
+    const event = await loadAuthorizedEvent(req);
     const payload = await adminService.getEventEditPayload(event);
     res.render('admin/event-form', {
       mode: 'edit',
@@ -220,14 +376,7 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
   });
 
   router.get('/events/:id/print', async (req, res) => {
-    const id = String(req.params.id ?? '');
-    const event = await dataStore.getEvent(id);
-    if (!event) {
-      res
-        .status(404)
-        .render('error', { title: 'Nicht gefunden', message: 'Event existiert nicht.' });
-      return;
-    }
+    const event = await loadAuthorizedEvent(req);
     const payload = await adminService.getEventPrintPayload(event);
     res.render('admin/event-print', {
       event,
@@ -237,14 +386,7 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
   });
 
   router.get('/events/:id/nfc.ndef', async (req, res) => {
-    const id = String(req.params.id ?? '');
-    const event = await dataStore.getEvent(id);
-    if (!event) {
-      res
-        .status(404)
-        .render('error', { title: 'Nicht gefunden', message: 'Event existiert nicht.' });
-      return;
-    }
+    const event = await loadAuthorizedEvent(req);
     const ndefBuffer = adminService.getEventNdefBuffer(event);
     res.setHeader('Content-Type', 'application/vnd.nfc.ndef');
     res.setHeader('Content-Disposition', 'attachment; filename="pixpool-nfc.ndef"');
@@ -253,95 +395,88 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
   });
 
   router.post('/events/:id', verifyCsrfToken, async (req, res) => {
-    const id = String(req.params.id ?? '');
-    if (!(await dataStore.getEvent(id))) {
-      res
-        .status(404)
-        .render('error', { title: 'Nicht gefunden', message: 'Event existiert nicht.' });
-      return;
+    const existing = await loadAuthorizedEvent(req);
+    const parsed = parseEventForm((req.body ?? {}) as Record<string, unknown>);
+
+    // Bei abgelaufenem Kundenkonto während der Kulanzfrist bleibt das Upload-Fenster gesperrt
+    if (getSessionRole(req) === 'customer' && req.session.userId) {
+      const user = await dataStore.getUserById(req.session.userId);
+      if (user && new Date(user.expiresAt).getTime() < Date.now() && parsed.uploadWindow) {
+        parsed.uploadWindow.end = user.expiresAt;
+      }
     }
-    const event = await adminService.updateEvent(
-      id,
-      parseEventForm((req.body ?? {}) as Record<string, unknown>)
-    );
+
+    const event = await adminService.updateEvent(existing.id, {
+      ...parsed,
+      ...(existing.ownerId ? { ownerId: existing.ownerId } : {}),
+    });
     res.redirect(`/admin/events/${event.id}`);
   });
 
   router.post('/events/:id/delete', verifyCsrfToken, async (req, res) => {
-    await adminService.deleteEvent(String(req.params.id ?? ''));
+    const event = await loadAuthorizedEvent(req);
+    await adminService.deleteEvent(event.id);
     res.redirect('/admin');
   });
 
   router.post('/events/:id/backup-now', verifyCsrfToken, async (req, res) => {
-    const id = String(req.params.id ?? '');
-    if (!(await dataStore.getEvent(id))) {
-      res
-        .status(404)
-        .render('error', { title: 'Nicht gefunden', message: 'Event existiert nicht.' });
-      return;
-    }
-    await dataStore.backupEvent(id);
-    res.redirect(`/admin/events/${id}`);
+    const event = await loadAuthorizedEvent(req);
+    await dataStore.backupEvent(event.id);
+    res.redirect(`/admin/events/${event.id}`);
   });
 
   router.get('/events/:id/moderate', async (req, res) => {
-    const id = String(req.params.id ?? '');
-    const event = await dataStore.getEvent(id);
-    if (!event) {
-      res
-        .status(404)
-        .render('error', { title: 'Nicht gefunden', message: 'Event existiert nicht.' });
-      return;
-    }
+    const event = await loadAuthorizedEvent(req);
     const guestGroups = await adminService.getGroupedPhotos(event.id);
     res.render('admin/moderate', { event, guestGroups });
   });
 
   router.post('/events/:id/photos/:photoId/approve', verifyCsrfToken, async (req, res) => {
-    const id = String(req.params.id ?? '');
-    await dataStore.updatePhotoStatus(id, String(req.params.photoId ?? ''), 'approved');
-    res.redirect(req.get('referer') || `/admin/events/${id}/moderate`);
+    const event = await loadAuthorizedEvent(req);
+    await dataStore.updatePhotoStatus(event.id, String(req.params.photoId ?? ''), 'approved');
+    res.redirect(req.get('referer') || `/admin/events/${event.id}/moderate`);
   });
 
   router.post('/events/:id/photos/:photoId/reject', verifyCsrfToken, async (req, res) => {
-    const id = String(req.params.id ?? '');
-    await dataStore.updatePhotoStatus(id, String(req.params.photoId ?? ''), 'rejected');
-    res.redirect(req.get('referer') || `/admin/events/${id}/moderate`);
+    const event = await loadAuthorizedEvent(req);
+    await dataStore.updatePhotoStatus(event.id, String(req.params.photoId ?? ''), 'rejected');
+    res.redirect(req.get('referer') || `/admin/events/${event.id}/moderate`);
   });
 
   router.post('/events/:id/photos/:photoId/delete', verifyCsrfToken, async (req, res) => {
-    const id = String(req.params.id ?? '');
-    await dataStore.deletePhoto(id, String(req.params.photoId ?? ''));
-    res.redirect(req.get('referer') || `/admin/events/${id}/moderate`);
+    const event = await loadAuthorizedEvent(req);
+    await dataStore.deletePhoto(event.id, String(req.params.photoId ?? ''));
+    res.redirect(req.get('referer') || `/admin/events/${event.id}/moderate`);
   });
 
   router.post('/events/:id/bulk', verifyCsrfToken, async (req, res) => {
-    const id = String(req.params.id ?? '');
+    const event = await loadAuthorizedEvent(req);
     const parsed = bulkActionSchema.safeParse(req.body ?? {});
     if (parsed.success && parsed.data.photoIds.length > 0) {
       const { action, photoIds } = parsed.data;
-      if (action === 'approve') await dataStore.updatePhotosStatusBulk(id, photoIds, 'approved');
+      if (action === 'approve')
+        await dataStore.updatePhotosStatusBulk(event.id, photoIds, 'approved');
       else if (action === 'reject')
-        await dataStore.updatePhotosStatusBulk(id, photoIds, 'rejected');
-      else await dataStore.deletePhotosBulk(id, photoIds);
+        await dataStore.updatePhotosStatusBulk(event.id, photoIds, 'rejected');
+      else await dataStore.deletePhotosBulk(event.id, photoIds);
     }
-    res.redirect(req.get('referer') || `/admin/events/${id}/moderate`);
+    res.redirect(req.get('referer') || `/admin/events/${event.id}/moderate`);
   });
 
   router.get('/events/:id/media/:photoId/:variant', async (req, res) => {
-    const id = String(req.params.id ?? '');
+    const event = await loadAuthorizedEvent(req);
     const photoId = String(req.params.photoId ?? '');
     const variant = String(req.params.variant ?? '');
     if (variant !== 'thumb' && variant !== 'original') {
       res.status(404).end();
       return;
     }
-    const photo = await dataStore.getPhoto(id, photoId);
+    const photo = await dataStore.getPhoto(event.id, photoId);
     if (!photo) {
       res.status(404).end();
       return;
     }
-    const paths = dataStore.paths(id);
+    const paths = dataStore.paths(event.id);
     if (variant === 'thumb' && photo.thumbFilename) {
       res.sendFile(path.join(paths.thumbsDir(photo.guestFolder), photo.thumbFilename));
       return;
@@ -350,22 +485,15 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
   });
 
   router.get('/events/:id/download-all', limiters.zipLimiter, async (req, res) => {
-    const id = String(req.params.id ?? '');
-    const event = await dataStore.getEvent(id);
-    if (!event) {
-      res
-        .status(404)
-        .render('error', { title: 'Nicht gefunden', message: 'Event existiert nicht.' });
-      return;
-    }
-    const files = await adminService.buildAllEventZipEntries(id);
+    const event = await loadAuthorizedEvent(req);
+    const files = await adminService.buildAllEventZipEntries(event.id);
     await streamZip(res, `${event.name.replace(/[^a-z0-9]+/gi, '_')}_alle.zip`, files);
   });
 
   router.get('/events/:id/download-guest/:guestFolder', limiters.zipLimiter, async (req, res) => {
-    const id = String(req.params.id ?? '');
+    const event = await loadAuthorizedEvent(req);
     const guestFolder = String(req.params.guestFolder ?? '');
-    const payload = await adminService.buildGuestZipEntries(id, guestFolder);
+    const payload = await adminService.buildGuestZipEntries(event.id, guestFolder);
     if (!payload) {
       res.status(404).send('Keine Fotos gefunden.');
       return;

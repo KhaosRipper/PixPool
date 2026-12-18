@@ -53,7 +53,7 @@ after(() => {
 test('Healthcheck, favicon, and security headers work', async () => {
   const health = await request(appCtx.app).get('/healthz').expect(200);
   assert.equal(health.body.status, 'ok');
-  assert.equal(health.body.version, '2.0.0');
+  assert.equal(health.body.version, '3.0.0');
   assert.ok(health.headers['content-security-policy']);
   assert.equal(health.headers['x-frame-options'], 'DENY');
   assert.equal(health.headers['x-content-type-options'], 'nosniff');
@@ -147,6 +147,7 @@ test('Guest flow: password login, name, magic-byte check, auto-approve upload, l
   await guestAgent.get(`/e/${ev.id}?pwd=secret`).expect(302).expect('location', `/e/${ev.id}`);
 
   const namePage = await guestAgent.get(`/e/${ev.id}`).expect(200);
+  assert.match(namePage.text, /Datenschutz-Hinweis:/);
   const csrf = extractCsrf(namePage.text);
 
   await guestAgent
@@ -157,6 +158,7 @@ test('Guest flow: password login, name, magic-byte check, auto-approve upload, l
     .expect('location', `/e/${ev.id}`);
 
   const uploadPage = await guestAgent.get(`/e/${ev.id}/upload`).expect(200);
+  assert.match(uploadPage.text, /Datenschutz-Hinweis:/);
   const uploadCsrf = extractCsrf(uploadPage.text);
 
   // Real 20x20 PNG created with sharp + spoofed .jpg file

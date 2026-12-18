@@ -1,3 +1,5 @@
+import type { PlanId } from '../config/plans.js';
+
 export type PhotoStatus = 'pending' | 'approved' | 'rejected';
 
 export type MediaType = 'image' | 'video';
@@ -13,8 +15,47 @@ export interface BackupConfig {
   lastBackupAt?: string | null;
 }
 
+export type UserRole = 'superadmin' | 'customer';
+
+export interface CustomerUser {
+  id: string;
+  email: string;
+  name?: string;
+  passwordHash?: string;
+  stripeCustomerId?: string;
+  stripeSessionId: string;
+  processedStripeSessionIds?: string[];
+  setupTokenHash?: string;
+  setupTokenExpiresAt?: string;
+  plan: PlanId;
+  maxEvents: number;
+  maxPhotos: number | null;
+  maxVideoMinutes: number;
+  expiresAt: string;
+  createdAt: string;
+}
+
+export interface CreateCustomerUserInput {
+  id?: string;
+  email: string;
+  name?: string;
+  passwordHash?: string;
+  stripeCustomerId?: string;
+  stripeSessionId: string;
+  processedStripeSessionIds?: string[];
+  setupTokenHash?: string;
+  setupTokenExpiresAt?: string;
+  plan?: PlanId;
+  maxEvents?: number;
+  maxPhotos?: number | null;
+  maxVideoMinutes?: number;
+  expiresAt: string;
+  createdAt?: string;
+}
+
 export interface EventConfig {
   id: string;
+  ownerId?: string;
   name: string;
   template: string;
   password: string;
@@ -30,6 +71,7 @@ export interface EventConfig {
 
 export interface CreateEventInput {
   id?: string;
+  ownerId?: string;
   name: string;
   template: string;
   password: string;
@@ -55,6 +97,7 @@ export interface PhotoRecord {
   type: MediaType;
   mimeType: string;
   size: number;
+  durationSeconds?: number;
 }
 
 export interface EventStats {
@@ -64,6 +107,9 @@ export interface EventStats {
   rejected: number;
   guestCount: number;
   totalBytes: number;
+  photoCount: number;
+  videoCount: number;
+  totalVideoSeconds: number;
 }
 
 export interface UploadLimits {
@@ -95,6 +141,8 @@ export interface GuestSessionState {
 declare module 'express-session' {
   interface SessionData {
     isAdmin?: boolean;
+    role?: UserRole;
+    userId?: string;
     csrfToken?: string;
     events?: Record<string, GuestSessionState>;
   }

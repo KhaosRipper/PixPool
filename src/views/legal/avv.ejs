@@ -1,0 +1,55 @@
+<%- include('../partials/head', { title: 'Auftragsverarbeitungsvertrag (AVV)', robots: 'index, follow' }) %>
+<%- include('../partials/public-nav') %>
+
+<main class="container legal-page">
+  <article class="card legal-prose stack">
+    <h1>Auftragsverarbeitungsvertrag (AVV) gemäß Art. 28 DSGVO</h1>
+    <p class="text-muted text-sm mb-0">Standardisierter Vertrag zur Auftragsverarbeitung für Event-Veranstalter</p>
+
+    <section>
+      <h2>1. Vertragsparteien &amp; Gegenstand</h2>
+      <p>Dieser Auftragsverarbeitungsvertrag (AVV) ergänzt den Hauptvertrag zwischen dem buchenden Event-Veranstalter (nachfolgend „Verantwortlicher“) und <mark class="legal-placeholder">[DEIN NAME / FIRMA]</mark>, <mark class="legal-placeholder">[ADRESSE]</mark>, E-Mail: <a href="mailto:[E-MAIL]"><mark class="legal-placeholder">[E-MAIL]</mark></a> (nachfolgend „Auftragsverarbeiter“). Gegenstand ist das Hosting, die Bereitstellung, Moderation und Auslieferung von Event-Medien über die Plattform PixPool.</p>
+    </section>
+
+    <section>
+      <h2>2. Dauer der Verarbeitung</h2>
+      <p>Die Dauer dieses AVV entspricht der gebuchten Hosting-Laufzeit des jeweiligen Pakets (6, 12 oder 24 Monate) zuzüglich der anschließenden 7-tägigen Kulanzfrist für den ZIP-Download durch den Verantwortlichen.</p>
+    </section>
+
+    <section>
+      <h2>3. Art, Zweck &amp; Kategorien betroffener Personen und Daten</h2>
+      <ul>
+        <li><strong>Art und Zweck:</strong> Entgegennahme von Foto- und Video-Uploads durch Event-Gäste, Erstellung von Vorschaubildern, Anzeige in einer passwortgeschützten Galerie, Moderation und Bereitstellung als ZIP-Download.</li>
+        <li><strong>Betroffene Personen:</strong> Vom Verantwortlichen eingeladene Event-Gäste sowie auf den hochgeladenen Medien abgebildete Personen.</li>
+        <li><strong>Datenarten:</strong> Bild- und Videodateien inkl. Dateimetadaten, vom Gast angegebener Vor-/Nachname, Zeitstempel des Uploads sowie Likes.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>4. Weisungsbefugnis &amp; Vertraulichkeit</h2>
+      <p>Der Auftragsverarbeiter verarbeitet personenbezogene Daten ausschließlich im Rahmen der dokumentierten Weisungen des Verantwortlichen, wie sie sich aus diesem Vertrag und den Einstellungen im Kunden-Adminbereich ergeben. Alle mit der Verarbeitung betrauten Personen und Systeme sind zur Vertraulichkeit verpflichtet.</p>
+    </section>
+
+    <section>
+      <h2>5. Technische und organisatorische Maßnahmen (Art. 32 DSGVO)</h2>
+      <ul>
+        <li>Transportverschlüsselung über HTTPS/TLS (bei Betrieb hinter Reverse Proxy mit aktiviertem TLS) und strenge Security-Header (Helmet CSP, <code>X-Frame-Options: DENY</code>).</li>
+        <li>Strikte Mandantentrennung im Adminbereich, rollenbasierte Zugriffskontrolle sowie Schutz vor unbefugtem Gast-Zugriff durch Event-Passwort.</li>
+        <li>Passwort-Hashing mittels <code>bcryptjs</code>, Timing-Safe-CSRF-Tokens, Rate-Limiting sowie Magic-Byte-Prüfung und Re-Kodierung hochgeladener Bilder.</li>
+        <li>Automatisierte Sperrung des Gäste-Uploads bei Fristablauf und automatisierte endgültige Löschung nach Ablauf der 7-tägigen Kulanzfrist.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>6. Unterauftragsverarbeiter</h2>
+      <p>Für die technische Bereitstellung nutzt der Auftragsverarbeiter Infrastruktur- und Hosting-Dienstleister mit Serverstandort in Deutschland. Der Auftragsverarbeiter stellt sicher, dass alle Unterauftragsverarbeiter mindestens gleichwertigen Datenschutzpflichten gemäß Art. 28 Abs. 4 DSGVO unterliegen.</p>
+    </section>
+
+    <section>
+      <h2>7. Unterstützungspflichten &amp; Löschung nach Vertragsende</h2>
+      <p class="mb-0">Der Auftragsverarbeiter unterstützt den Verantwortlichen im Rahmen seiner Möglichkeiten bei Anfragen betroffener Personen (Löschung einzelner Medien über den Moderationsbereich oder das gesamte Event), bei Meldepflichten nach Art. 33 f. DSGVO sowie bei der Erfüllung von Rechenschaftspflichten. Spätestens nach Ablauf der gebuchten Laufzeit zuzüglich 7 Tagen Kulanzfrist werden sämtliche Event-Daten automatisch und unwiderruflich gelöscht.</p>
+    </section>
+  </article>
+</main>
+
+<%- include('../partials/public-foot') %>

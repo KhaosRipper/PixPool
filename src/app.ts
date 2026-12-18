@@ -3,6 +3,7 @@ import express, { type Express } from 'express';
 import session from 'express-session';
 import type { AppConfig } from './config/env.js';
 import type { AppLogger } from './infrastructure/logger.js';
+import { MailService } from './infrastructure/mail/mailService.js';
 import type { BackupScheduler } from './infrastructure/scheduler.js';
 import type { DataStore } from './infrastructure/storage/dataStore.js';
 import { FileSessionStore } from './infrastructure/storage/fileSessionStore.js';
@@ -12,8 +13,16 @@ import { createSecurityMiddleware } from './middleware/security.js';
 import { createAdminRouter } from './modules/admin/admin.router.js';
 import { AdminService } from './modules/admin/admin.service.js';
 import type { AdminAuthService } from './modules/auth/adminAuth.service.js';
+import { CustomerAuthService } from './modules/auth/customerAuth.service.js';
+import { createSetupRouter } from './modules/auth/setup.router.js';
+import {
+  createBillingRouter,
+  createStripeWebhookRouter,
+} from './modules/billing/billing.router.js';
+import { BillingService, type StripeClientLike } from './modules/billing/billing.service.js';
 import { createGuestRouter } from './modules/guest/guest.router.js';
 import { GuestService } from './modules/guest/guest.service.js';
+import { createPublicRouter } from './modules/public/public.router.js';
 
 export interface AppDependencies {
   cfg: AppConfig;
@@ -21,6 +30,8 @@ export interface AppDependencies {
   dataStore: DataStore;
   adminAuth: AdminAuthService;
   scheduler: BackupScheduler;
+  mailService?: MailService;
+  stripeClient?: StripeClientLike;
   disableRateLimits?: boolean;
 }
 
@@ -31,7 +42,16 @@ export interface PixPoolApp {
 }
 
 export function createApp(deps: AppDependencies): PixPoolApp {
-  const { cfg, logger, dataStore, adminAuth, scheduler, disableRateLimits = false } = deps;
+  const {
+    cfg,
+    logger,
+    dataStore,
+    adminAuth,
+    scheduler,
+    mailService = new MailService(cfg, logger),
+    stripeClient,
+    disableRateLimits = false,
+  } = deps;
   const app = express();
 
   if (cfg.TRUST_PROXY) {
@@ -46,6 +66,23 @@ export function createApp(deps: AppDependencies): PixPoolApp {
   app.get('/healthz', (_req, res) => {
     res.json({ status: 'ok', version: cfg.APP_VERSION });
   });
+
+  const limiters = createRateLimiters(disableRateLimits);
+  const adminService = new AdminService(dataStore, scheduler, cfg);
+  const customerAuth = new CustomerAuthService(dataStore);
+  const guestService = new GuestService(dataStore, logger);
+  const billingService = new BillingService({
+    cfg,
+    dataStore,
+    adminService,
+    customerAuth,
+    mailService,
+    logger,
+    ...(stripeClient ? { stripeClient } : {}),
+  });
+
+  // Stripe-Webhook VOR express.json() / express.urlencoded() registrieren (Roh-Body für Signaturprüfung)
+  app.use('/api/webhooks/stripe', createStripeWebhookRouter(billingService, cfg, logger));
 
   app.use(express.urlencoded({ extended: true }));
   app.use(express.json());
@@ -89,12 +126,13 @@ export function createApp(deps: AppDependencies): PixPoolApp {
     next();
   });
 
-  const limiters = createRateLimiters(disableRateLimits);
-  const adminService = new AdminService(dataStore, scheduler, cfg);
-  const guestService = new GuestService(dataStore, logger);
-
-  app.get('/', (_req, res) => res.redirect('/admin'));
-  app.use('/admin', createAdminRouter({ cfg, dataStore, adminAuth, adminService, limiters }));
+  app.use('/', createPublicRouter(cfg));
+  app.use('/setup-account', createSetupRouter({ customerAuth, limiters }));
+  app.use('/api/billing', createBillingRouter(billingService, limiters));
+  app.use(
+    '/admin',
+    createAdminRouter({ cfg, dataStore, adminAuth, customerAuth, adminService, limiters })
+  );
   app.use(
     '/e/:eventId',
     createGuestRouter({ dataStore, guestService, limiters, disableRateLimits })

@@ -2,9 +2,12 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { AppConfig } from '../../config/env.js';
+import { isValidPlanId, PLANS } from '../../config/plans.js';
 import type {
   AdminConfig,
+  CreateCustomerUserInput,
   CreateEventInput,
+  CustomerUser,
   EventConfig,
   EventStats,
   PhotoRecord,
@@ -114,6 +117,112 @@ export class DataStore {
     return next;
   }
 
+  // ---------- Kunden-Accounts (Multi-Tenancy) ----------
+
+  private normalizeUser(raw: CustomerUser): CustomerUser {
+    const planId = isValidPlanId(raw.plan) ? raw.plan : 'lite';
+    const def = PLANS[planId];
+    return {
+      ...raw,
+      plan: planId,
+      maxPhotos: raw.maxPhotos === undefined ? def.maxPhotos : raw.maxPhotos,
+      maxVideoMinutes:
+        typeof raw.maxVideoMinutes === 'number' && Number.isFinite(raw.maxVideoMinutes)
+          ? raw.maxVideoMinutes
+          : def.maxVideoMinutes,
+    };
+  }
+
+  async listUsers(): Promise<CustomerUser[]> {
+    const users = await this.store.readJson<CustomerUser[]>(this.cfg.USERS_PATH, []);
+    return users.map((u) => this.normalizeUser(u));
+  }
+
+  async getUserByEmail(email: string): Promise<CustomerUser | null> {
+    const normalized = email.trim().toLowerCase();
+    if (!normalized) return null;
+    const users = await this.listUsers();
+    return users.find((u) => u.email.toLowerCase() === normalized) ?? null;
+  }
+
+  async getUserById(id: string): Promise<CustomerUser | null> {
+    if (!id) return null;
+    const users = await this.listUsers();
+    return users.find((u) => u.id === id) ?? null;
+  }
+
+  async getUserByStripeSessionId(sessionId: string): Promise<CustomerUser | null> {
+    if (!sessionId) return null;
+    const users = await this.listUsers();
+    return (
+      users.find(
+        (u) => u.stripeSessionId === sessionId || u.processedStripeSessionIds?.includes(sessionId)
+      ) ?? null
+    );
+  }
+
+  async createUser(input: CreateCustomerUserInput): Promise<CustomerUser> {
+    const normalizedEmail = input.email.trim().toLowerCase();
+    if (!normalizedEmail) {
+      throw new Error('E-Mail-Adresse darf nicht leer sein');
+    }
+    let created: CustomerUser | undefined;
+    await this.store.updateJson<CustomerUser[]>(this.cfg.USERS_PATH, [], (users) => {
+      if (users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
+        throw new Error('Ein Benutzer mit dieser E-Mail existiert bereits');
+      }
+      const planId = isValidPlanId(input.plan) ? input.plan : 'lite';
+      const planDef = PLANS[planId];
+      const user: CustomerUser = {
+        id: input.id ?? crypto.randomUUID(),
+        email: normalizedEmail,
+        stripeSessionId: input.stripeSessionId,
+        processedStripeSessionIds: input.processedStripeSessionIds ?? [input.stripeSessionId],
+        plan: planId,
+        maxEvents: input.maxEvents ?? 1,
+        maxPhotos: input.maxPhotos !== undefined ? input.maxPhotos : planDef.maxPhotos,
+        maxVideoMinutes: input.maxVideoMinutes ?? planDef.maxVideoMinutes,
+        expiresAt: input.expiresAt,
+        createdAt: input.createdAt ?? new Date().toISOString(),
+        ...(input.name ? { name: input.name } : {}),
+        ...(input.passwordHash ? { passwordHash: input.passwordHash } : {}),
+        ...(input.stripeCustomerId ? { stripeCustomerId: input.stripeCustomerId } : {}),
+        ...(input.setupTokenHash ? { setupTokenHash: input.setupTokenHash } : {}),
+        ...(input.setupTokenExpiresAt ? { setupTokenExpiresAt: input.setupTokenExpiresAt } : {}),
+      };
+      created = user;
+      users.push(user);
+      return users;
+    });
+    return created!;
+  }
+
+  async updateUser(id: string, patch: Partial<CustomerUser>): Promise<CustomerUser> {
+    let updated: CustomerUser | undefined;
+    await this.store.updateJson<CustomerUser[]>(this.cfg.USERS_PATH, [], (users) => {
+      const idx = users.findIndex((u) => u.id === id);
+      if (idx === -1) throw new Error('Benutzer nicht gefunden');
+      const existing = users[idx]!;
+      const merged: CustomerUser = { ...existing };
+      for (const [key, value] of Object.entries(patch)) {
+        if (value === undefined) {
+          delete (merged as unknown as Record<string, unknown>)[key];
+        } else {
+          (merged as unknown as Record<string, unknown>)[key] = value;
+        }
+      }
+      merged.id = existing.id;
+      merged.createdAt = existing.createdAt;
+      if (patch.email) {
+        merged.email = patch.email.trim().toLowerCase();
+      }
+      users[idx] = merged;
+      updated = merged;
+      return users;
+    });
+    return updated!;
+  }
+
   // ---------- Events ----------
 
   async listEvents(): Promise<EventConfig[]> {
@@ -126,6 +235,11 @@ export class DataStore {
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }
 
+  async getEventsByOwner(ownerId: string): Promise<EventConfig[]> {
+    const events = await this.listEvents();
+    return events.filter((e) => e.ownerId === ownerId);
+  }
+
   async getEvent(eventId: string): Promise<EventConfig | null> {
     if (!eventId) return null;
     return this.store.readJson<EventConfig | null>(this.configPath(eventId), null);
@@ -136,6 +250,7 @@ export class DataStore {
     const now = new Date().toISOString();
     const event: EventConfig = {
       id,
+      ...(data.ownerId ? { ownerId: data.ownerId } : {}),
       name: data.name,
       template: data.template,
       password: data.password,
@@ -303,10 +418,19 @@ export class DataStore {
     let approved = 0;
     let pending = 0;
     let totalBytes = 0;
+    let photoCount = 0;
+    let videoCount = 0;
+    let totalVideoSeconds = 0;
     const guestNames = new Set<string>();
     for (const p of list) {
       if (p.status === 'approved') approved += 1;
       else if (p.status === 'pending') pending += 1;
+      if (p.type === 'video') {
+        videoCount += 1;
+        totalVideoSeconds += p.durationSeconds ?? 0;
+      } else {
+        photoCount += 1;
+      }
       totalBytes += p.size || 0;
       guestNames.add(p.guestFolder);
     }
@@ -317,7 +441,25 @@ export class DataStore {
       rejected: list.length - approved - pending,
       guestCount: guestNames.size,
       totalBytes,
+      photoCount,
+      videoCount,
+      totalVideoSeconds: Math.round(totalVideoSeconds * 100) / 100,
     };
+  }
+
+  async getOwnerUsage(
+    ownerId: string
+  ): Promise<{ photoCount: number; videoCount: number; totalVideoSeconds: number }> {
+    const events = await this.getEventsByOwner(ownerId);
+    const statsList = await Promise.all(events.map((e) => this.getEventStats(e.id)));
+    return statsList.reduce(
+      (acc, st) => ({
+        photoCount: acc.photoCount + st.photoCount,
+        videoCount: acc.videoCount + st.videoCount,
+        totalVideoSeconds: Math.round((acc.totalVideoSeconds + st.totalVideoSeconds) * 100) / 100,
+      }),
+      { photoCount: 0, videoCount: 0, totalVideoSeconds: 0 }
+    );
   }
 
   async backupEvent(eventId: string): Promise<string> {

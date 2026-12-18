@@ -5,9 +5,11 @@ import path from 'node:path';
 import { after, test } from 'node:test';
 import ejs from 'ejs';
 import { loadConfig } from '../../src/config/env.js';
+import { addMonths, PLANS } from '../../src/config/plans.js';
 import { getTemplateLabel, isValidTemplate, TEMPLATES } from '../../src/config/templates.js';
 import { createLogger } from '../../src/infrastructure/logger.js';
 import { classifyFile, verifyMagicBytes } from '../../src/infrastructure/media/fileType.js';
+import { getMp4MovDurationSeconds } from '../../src/infrastructure/media/videoDuration.js';
 import { DataStore } from '../../src/infrastructure/storage/dataStore.js';
 import { FileSessionStore } from '../../src/infrastructure/storage/fileSessionStore.js';
 import {
@@ -35,7 +37,7 @@ after(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-test('Package metadata, LICENSE, and Unraid template match PixPool 2.0.0 by KhaosRipper', () => {
+test('Package metadata, LICENSE, and Unraid template match PixPool 3.0.0 by KhaosRipper', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(cfg.PROJECT_ROOT, 'package.json'), 'utf8')) as {
     name: string;
     version: string;
@@ -45,10 +47,10 @@ test('Package metadata, LICENSE, and Unraid template match PixPool 2.0.0 by Khao
     fs.readFileSync(path.join(cfg.PROJECT_ROOT, 'package-lock.json'), 'utf8')
   ) as { name: string; version: string };
   assert.equal(pkg.name, 'pixpool');
-  assert.equal(pkg.version, '2.0.0');
+  assert.equal(pkg.version, '3.0.0');
   assert.equal(pkg.author, 'KhaosRipper');
   assert.equal(lock.name, 'pixpool');
-  assert.equal(lock.version, '2.0.0');
+  assert.equal(lock.version, '3.0.0');
 
   const lic = fs.readFileSync(path.join(cfg.PROJECT_ROOT, 'LICENSE'), 'utf8');
   assert.match(lic, /Copyright \(c\) 2026 Andreas \(Malorley\)/);
@@ -205,14 +207,71 @@ test('FileSessionStore persists and expires sessions cleanly', async () => {
   store.stop();
 });
 
-test('EJS views compile cleanly for v2.0.0', async () => {
+test('EJS views compile cleanly for v3.0.0', async () => {
   const html = await ejs.renderFile(path.join(cfg.VIEWS_DIR, 'admin', 'event-print.ejs'), {
-    APP_VERSION: '2.0.0',
+    APP_VERSION: '3.0.0',
     event: { id: '123', name: 'Testparty', template: 'botanical-garden', password: 'abc' },
     guestUrl: 'https://fotos.example.com/e/123?pwd=abc',
     qr: 'data:image/png;base64,AA==',
   });
-  assert.match(html, /\/css\/print\.css\?v=2\.0\.0/);
-  assert.match(html, /\/js\/print\.js\?v=2\.0\.0/);
+  assert.match(html, /\/css\/print\.css\?v=3\.0\.0/);
+  assert.match(html, /\/js\/print\.js\?v=3\.0\.0/);
   void logger;
+});
+
+function makeBox(type: string, payload: Buffer): Buffer {
+  const header = Buffer.alloc(8);
+  header.writeUInt32BE(8 + payload.length, 0);
+  header.write(type, 4, 4, 'ascii');
+  return Buffer.concat([header, payload]);
+}
+
+function makeSyntheticMp4(seconds: number, version: 0 | 1 = 0): Buffer {
+  const ftyp = makeBox('ftyp', Buffer.from('isom\0\0\x02\0isomiso2mp41', 'latin1'));
+  const mdat = makeBox('mdat', Buffer.from('0123456789abcdef'));
+  const mvhdPayload = Buffer.alloc(version === 0 ? 100 : 112);
+  mvhdPayload[0] = version;
+  const timescale = 1000;
+  if (version === 0) {
+    mvhdPayload.writeUInt32BE(timescale, 12);
+    mvhdPayload.writeUInt32BE(Math.round(seconds * timescale), 16);
+  } else {
+    mvhdPayload.writeUInt32BE(timescale, 20);
+    mvhdPayload.writeBigUInt64BE(BigInt(Math.round(seconds * timescale)), 24);
+  }
+  const moov = makeBox('moov', makeBox('mvhd', mvhdPayload));
+  return Buffer.concat([ftyp, mdat, moov]);
+}
+
+test('PLANS definitions and addMonths handle tiers and month-end clamping', () => {
+  assert.equal(PLANS.lite.durationMonths, 6);
+  assert.equal(PLANS.lite.maxPhotos, 1500);
+  assert.equal(PLANS.lite.maxVideoMinutes, 30);
+
+  assert.equal(PLANS.plus.durationMonths, 12);
+  assert.equal(PLANS.plus.maxPhotos, 5000);
+  assert.equal(PLANS.plus.maxVideoMinutes, 300);
+
+  assert.equal(PLANS.premium.durationMonths, 24);
+  assert.equal(PLANS.premium.maxPhotos, null);
+  assert.equal(PLANS.premium.maxVideoMinutes, 720);
+
+  const jan31 = new Date('2026-01-31T10:00:00.000Z');
+  assert.equal(addMonths(jan31, 1).toISOString(), '2026-02-28T10:00:00.000Z');
+  assert.equal(addMonths(jan31, 6).toISOString(), '2026-07-31T10:00:00.000Z');
+});
+
+test('getMp4MovDurationSeconds extracts mvhd duration (v0/v1) and rejects invalid payloads', async () => {
+  const dir = fs.mkdtempSync(path.join(tmpDir, 'vid-'));
+  const v0Path = path.join(dir, 'clip-v0.mp4');
+  const v1Path = path.join(dir, 'clip-v1.mp4');
+  const badPath = path.join(dir, 'broken.mp4');
+
+  fs.writeFileSync(v0Path, makeSyntheticMp4(42.5, 0));
+  fs.writeFileSync(v1Path, makeSyntheticMp4(125.25, 1));
+  fs.writeFileSync(badPath, Buffer.from('not-an-mp4'));
+
+  assert.equal(await getMp4MovDurationSeconds(v0Path), 42.5);
+  assert.equal(await getMp4MovDurationSeconds(v1Path), 125.25);
+  assert.equal(await getMp4MovDurationSeconds(badPath), null);
 });

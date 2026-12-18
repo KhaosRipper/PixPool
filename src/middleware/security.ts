@@ -12,7 +12,7 @@ export function createSecurityMiddleware(): RequestHandler[] {
         mediaSrc: ["'self'", 'blob:'],
         frameAncestors: ["'none'"],
         baseUri: ["'self'"],
-        formAction: ["'self'"],
+        formAction: ["'self'", 'https://checkout.stripe.com'],
         upgradeInsecureRequests: null,
       },
     },

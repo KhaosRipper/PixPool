@@ -1,0 +1,51 @@
+<%- include('../partials/head', { title: 'Datenschutzerklärung', robots: 'index, follow' }) %>
+<%- include('../partials/public-nav') %>
+
+<main class="container legal-page">
+  <article class="card legal-prose stack">
+    <h1>Datenschutzerklärung</h1>
+    <p class="text-muted text-sm mb-0">Informationen zur Verarbeitung personenbezogener Daten gemäß DSGVO &amp; TDDDG</p>
+
+    <section>
+      <h2>1. Verantwortlicher</h2>
+      <p>
+        Verantwortlicher für die Datenverarbeitung auf dieser Website im Sinne der Datenschutz-Grundverordnung (DSGVO) ist:<br>
+        <mark class="legal-placeholder">[DEIN NAME / FIRMA]</mark><br>
+        <mark class="legal-placeholder">[ADRESSE]</mark><br>
+        E-Mail: <a href="mailto:[E-MAIL]"><mark class="legal-placeholder">[E-MAIL]</mark></a>
+      </p>
+    </section>
+
+    <section>
+      <h2>2. Hosting &amp; Server-Logfiles</h2>
+      <p>Diese Anwendung wird auf Servern in Deutschland gehostet. Beim Aufruf der Seiten erfasst der Webserver technisch erforderliche Verbindungsdaten (z. B. IP-Adresse, Zeitpunkt des Zugriffs, aufgerufene URL, HTTP-Statuscode) zur Gewährleistung der Systemsicherheit und -stabilität. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an einem sicheren Betrieb).</p>
+    </section>
+
+    <section>
+      <h2>3. Technisch notwendige Cookies &amp; lokaler Speicher</h2>
+      <p>Wir setzen ausschließlich technisch erforderliche Sitzungs-Cookies (<code>pixpool.sid</code> für Authentifizierung und Timing-Safe-CSRF-Schutz) sowie im Browser-<code>localStorage</code> die Darstellungspräferenz (Hell-/Dunkelmodus) ein. Es findet kein Werbe-, Analyse- oder Cross-Site-Tracking statt. Rechtsgrundlage ist § 25 Abs. 2 Nr. 2 TDDDG i. V. m. Art. 6 Abs. 1 lit. b bzw. f DSGVO.</p>
+    </section>
+
+    <section>
+      <h2>4. Buchung &amp; Zahlungsabwicklung über Stripe</h2>
+      <p>Bei Buchung eines Event-Pakets erfolgt die Zahlungsabwicklung über den Zahlungsdienstleister Stripe (Stripe Payments Europe, Ltd., 1 Grand Canal Street Lower, Grand Canal Dock, Dublin, Irland). Dabei werden die von dir im Checkout angegebenen Vertrags- und Zahlungsdaten zur Durchführung des Zahlungsvorgangs sowie nach Abschluss via Webhook (<code>checkout.session.completed</code>) Name und E-Mail-Adresse zur automatischen Anlage deines Kundenkontos an uns übermittelt. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (Vertragserfüllung). Weitere Informationen zum Datenschutz bei Stripe findest du unter <a href="https://stripe.com/de/privacy" target="_blank" rel="noopener">https://stripe.com/de/privacy</a>.</p>
+    </section>
+
+    <section>
+      <h2>5. Kundenkonto &amp; E-Mail-Versand (SMTP)</h2>
+      <p>Nach erfolgreicher Zahlung speichern wir deine E-Mail-Adresse, optional deinen Namen, einen kryptografisch gehashten Einrichtungs-Token (nach Nutzung gelöscht), dein gehashtes Passwort (<code>bcryptjs</code>), deine gebuchten Event-Kontingente und die Hosting-Laufzeit in unseren Systemdaten und senden dir per E-Mail einen persönlichen Link zur Passwort-Einrichtung. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.</p>
+    </section>
+
+    <section>
+      <h2>6. Event-Uploads von Gästen (Auftragsverarbeitung)</h2>
+      <p>Für Fotos, Videos, Anzeigenamen und Likes, die Gäste im Rahmen eines gebuchten Events hochladen, handelt der buchende Event-Veranstalter als Verantwortlicher im Sinne der DSGVO. Wir verarbeiten diese Inhalte ausschließlich im Auftrag des jeweiligen Veranstalters auf Grundlage des abgeschlossenen <a href="/avv">Auftragsverarbeitungsvertrags (Art. 28 DSGVO)</a>. Nach Ablauf der gebuchten Hosting-Laufzeit wird der Gäste-Upload gesperrt und das Event-Verzeichnis nach einer 7-tägigen Kulanzfrist für den ZIP-Download automatisch gelöscht.</p>
+    </section>
+
+    <section>
+      <h2>7. Deine Rechte als betroffene Person</h2>
+      <p class="mb-0">Du hast gegenüber uns gemäß Art. 15–21 DSGVO das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit sowie Widerspruch gegen bestimmte Verarbeitungen. Zudem steht dir ein Beschwerderecht bei einer zuständigen Datenschutz-Aufsichtsbehörde (Art. 77 DSGVO) zu.</p>
+    </section>
+  </article>
+</main>
+
+<%- include('../partials/public-foot') %>

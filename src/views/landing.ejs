@@ -1,0 +1,212 @@
+<%- include('partials/head', {
+  title: 'Event-Fotogalerie mit QR-Code & NFC',
+  robots: 'index, follow',
+  description: 'Alle Fotos & Videos eurer Feier an einem Ort – ohne App-Download. Mit 14 Designs, Moderation, NFC-Support, QR-Tischkarten und ZIP-Download in Originalqualität.',
+  csrfToken: csrfToken
+}) %>
+<%- include('partials/public-nav') %>
+
+<main>
+  <section class="landing-hero">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <span class="hero-eyebrow">Event-Fotogalerie · QR-Code &amp; NFC</span>
+        <h1>Alle Fotos &amp; Videos eurer Feier an einem Ort – ohne App-Download.</h1>
+        <p class="hero-sub">QR-Code aufstellen, Gäste scannen &amp; laden hoch. Volle Moderation, 14 edle Designs, NFC-Support und Download in Originalqualität.</p>
+        <div class="row mt-3">
+          <a href="#preise" class="btn btn-primary btn-lg">Event-Galerie jetzt buchen</a>
+          <a href="#ablauf" class="btn btn-secondary btn-lg">So funktioniert's</a>
+        </div>
+        <p class="text-muted text-sm mt-2 mb-0">Sofort nach Buchung einsatzbereit · Kein Abo · DSGVO-konform mit AVV</p>
+      </div>
+
+      <div class="card hero-preview-card stack" aria-label="Produktvorschau">
+        <div class="row-between">
+          <div class="row">
+            <img src="/img/pixpool-icon.png?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.0.0' %>" alt="" class="brand-logo" width="28" height="28">
+            <strong>Eure Event-Galerie</strong>
+          </div>
+          <span class="badge badge-approved">Bereit</span>
+        </div>
+        <div class="hero-preview-tiles" aria-hidden="true">
+          <div class="preview-tile preview-tile-a"></div>
+          <div class="preview-tile preview-tile-b"></div>
+          <div class="preview-tile preview-tile-c"></div>
+        </div>
+        <div class="card-flat row-between text-sm">
+          <span><strong>QR &amp; NFC</strong> im Event-Design</span>
+          <span class="text-muted">Originalqualität · ZIP</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="funktionen" class="landing-section">
+    <div class="container">
+      <div class="section-header text-center">
+        <h2>Entwickelt für Hochzeiten, Geburtstage &amp; Firmenevents</h2>
+        <p class="text-muted">Alles, was Gastgeber und Gäste brauchen – ohne Registrierungszwang für eure Gäste.</p>
+      </div>
+      <div class="feature-grid mt-3">
+        <article class="card feature-card">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <rect x="7" y="2" width="10" height="20" rx="2"/>
+              <path d="M11 18h2"/>
+            </svg>
+          </div>
+          <h3>Kein App-Download nötig</h3>
+          <p class="text-muted text-sm mb-0">Gäste scannen einfach den QR-Code oder halten ihr Smartphone an den NFC-Tag und laden Fotos &amp; Videos direkt im Browser hoch.</p>
+        </article>
+
+        <article class="card feature-card">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M12 3a4 4 0 0 0 4 4 4 4 0 0 1 0 8"/>
+            </svg>
+          </div>
+          <h3>14 Event-Designs (Hochzeit, Party, Firma)</h3>
+          <p class="text-muted text-sm mb-0">Von eleganter Hochzeit bis Neon-Clubnacht: alle 14 Templates unterstützen automatisch Hell- und Dunkelmodus.</p>
+        </article>
+
+        <article class="card feature-card">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <rect x="3" y="3" width="7" height="7" rx="1"/>
+              <rect x="14" y="3" width="7" height="7" rx="1"/>
+              <rect x="3" y="14" width="7" height="7" rx="1"/>
+              <path d="M14 14h3v3h-3zM18 18h3v3h-3z"/>
+            </svg>
+          </div>
+          <h3>Druckfertige QR-Tischkarten &amp; NFC</h3>
+          <p class="text-muted text-sm mb-0">Druckansicht für DIN A4 Poster, Aufsteller, Tischkarten, Postkarten und Visitenkarten sowie direkter Web-NFC- &amp; <code>.ndef</code>-Export.</p>
+        </article>
+
+        <article class="card feature-card">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M12 2l7 4v6c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-4z"/>
+              <path d="M9 12l2 2 4-4"/>
+            </svg>
+          </div>
+          <h3>DSGVO-konformes Hosting in Deutschland</h3>
+          <p class="text-muted text-sm mb-0">Kein Werbe-Tracking, Moderation vor Veröffentlichung, elektronischer AVV nach Art. 28 DSGVO und automatische Löschung nach Ablauf.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="ablauf" class="landing-section">
+    <div class="container">
+      <div class="section-header text-center">
+        <h2>So funktioniert's</h2>
+        <p class="text-muted">In drei einfachen Schritten zur gemeinsamen Event-Galerie.</p>
+      </div>
+      <div class="steps-grid mt-3">
+        <div class="card stack">
+          <span class="step-badge">1</span>
+          <h3 class="mb-0">Paket buchen &amp; direkt per E-Mail Zugang erhalten.</h3>
+          <p class="text-muted text-sm mb-0">Nach der Zahlung wird dein Event-Account sofort automatisch erstellt. Per E-Mail erhältst du deinen persönlichen Setup-Link.</p>
+        </div>
+        <div class="card stack">
+          <span class="step-badge">2</span>
+          <h3 class="mb-0">Event-Design wählen &amp; QR-Code als Tischkarte drucken.</h3>
+          <p class="text-muted text-sm mb-0">Wähle eines von 14 Designs, lege Upload-Zeitfenster oder automatische Freigabe fest und drucke deine QR-Vorlagen direkt aus.</p>
+        </div>
+        <div class="card stack">
+          <span class="step-badge">3</span>
+          <h3 class="mb-0">Gäste laden Fotos/Videos hoch – du moderierst &amp; lädst alles als ZIP herunter.</h3>
+          <p class="text-muted text-sm mb-0">Gäste teilen Bilder und Videos per Smartphone. Du behältst volle Kontrolle und lädst am Ende alles gesammelt im ZIP-Archiv herunter.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="preise" class="landing-section">
+    <div class="container">
+      <div class="section-header text-center">
+        <h2>Faire Einmal-Pakete – kein Abo</h2>
+        <p class="text-muted">Wähle das passende Kontingent für dein Event. Einmalig zahlen, sofort loslegen.</p>
+      </div>
+
+      <div class="pricing-grid mt-3">
+        <% plans.forEach(function(tier) { %>
+          <article class="card pricing-tier stack <%= tier.popular ? 'pricing-tier-popular' : '' %>">
+            <div class="row-between">
+              <h3 class="mb-0"><%= tier.name %></h3>
+              <% if (tier.popular) { %>
+                <span class="badge badge-approved">Beliebt</span>
+              <% } %>
+            </div>
+
+            <div class="tier-price">
+              <strong><%= tier.priceFormatted %></strong>
+              <span class="text-muted text-sm">einmalig</span>
+            </div>
+
+            <ul class="pricing-features text-sm">
+              <li><strong><%= tier.durationMonths %> Monate</strong> Speicherdauer (+ 7 Tage ZIP-Kulanzfrist)</li>
+              <li><%= tier.maxPhotos !== null ? 'Bis zu ' + tier.maxPhotos.toLocaleString('de-DE') + ' Fotos' : 'Unbegrenzte Fotos' %></li>
+              <li>Bis zu <strong><%= tier.maxVideoMinutes %> Min.</strong> Videos (Originalqualität)</li>
+              <li>1 Event-Galerie &amp; unbegrenzte Gäste</li>
+              <li>Alle 14 Designs, QR-Druckvorlagen &amp; NFC</li>
+              <li>Kompletter ZIP-Gesamtdownload</li>
+            </ul>
+
+            <div class="spacer"></div>
+
+            <form method="POST" action="/api/billing/create-checkout" class="stack">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="plan" value="<%= tier.id %>">
+
+              <label class="checkbox-row consent-box text-sm" for="acceptLegal-<%= tier.id %>">
+                <input type="checkbox" id="acceptLegal-<%= tier.id %>" name="acceptLegal" value="true" required>
+                <span>Ich akzeptiere die <a href="/agb" target="_blank" rel="noopener">AGB</a>, den <a href="/avv" target="_blank" rel="noopener">AVV (Art. 28 DSGVO)</a> sowie die <a href="/datenschutz" target="_blank" rel="noopener">Datenschutzhinweise</a> und stimme der sofortigen Bereitstellung bei Erlöschen des Widerrufsrechts ausdrücklich zu.</span>
+              </label>
+
+              <button
+                type="submit"
+                class="btn <%= tier.popular ? 'btn-primary' : 'btn-secondary' %> btn-block"
+              ><%= tier.name %> kostenpflichtig buchen</button>
+            </form>
+          </article>
+        <% }) %>
+      </div>
+
+      <p class="text-muted text-sm text-center mt-3 mb-0">Endpreise. Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Kleinunternehmerregelung).</p>
+    </div>
+  </section>
+
+  <section id="faq" class="landing-section">
+    <div class="container" style="max-width:780px;">
+      <div class="section-header text-center">
+        <h2>Häufige Fragen (FAQ)</h2>
+      </div>
+      <div class="faq-list stack mt-3">
+        <details class="card-flat faq-item">
+          <summary>Müssen meine Gäste eine App herunterladen oder sich registrieren?</summary>
+          <p class="text-muted text-sm mt-1 mb-0">Nein. Ein Scan des QR-Codes oder das Antippen eines NFC-Tags öffnet direkt die mobile Upload-Seite im Browser (iOS &amp; Android). Ein einmaliges Event-Passwort schützt die Galerie vor fremden Zugriffen.</p>
+        </details>
+        <details class="card-flat faq-item">
+          <summary>In welcher Qualität werden Fotos und Videos gespeichert?</summary>
+          <p class="text-muted text-sm mt-1 mb-0">Alle Dateien werden in Originalqualität abgelegt und stehen im Adminbereich einzeln sowie als gesamtes ZIP-Archiv zum Download bereit.</p>
+        </details>
+        <details class="card-flat faq-item">
+          <summary>Was passiert nach Ablauf der gewählten Speicherdauer (6, 12 oder 24 Monate)?</summary>
+          <p class="text-muted text-sm mt-1 mb-0">Nach Ablauf der gebuchten Laufzeit wird der Gäste-Upload automatisch gesperrt. Anschließend stehen dir 7 Tage Kulanzfrist für den kompletten ZIP-Download zur Verfügung, bevor das Event-Verzeichnis aus Datenschutzgründen automatisch gelöscht wird.</p>
+        </details>
+        <details class="card-flat faq-item">
+          <summary>Kann ich unpassende Fotos vor der Veröffentlichung prüfen?</summary>
+          <p class="text-muted text-sm mt-1 mb-0">Ja. Standardmäßig landen neue Uploads in der Moderation, bis du sie freigibst. Alternativ kannst du pro Event auch die automatische Sofort-Freigabe aktivieren.</p>
+        </details>
+        <details class="card-flat faq-item">
+          <summary>Wie erhalte ich meinen Zugang nach der Zahlung?</summary>
+          <p class="text-muted text-sm mt-1 mb-0">Direkt nach erfolgreichem Stripe Checkout legt PixPool deinen Kunden-Account sowie ein vorbereitetes Event automatisch an und sendet dir einen persönlichen Einrichtungslink per E-Mail.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/public-foot') %>

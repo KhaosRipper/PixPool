@@ -34,11 +34,12 @@
       </form>
     </div>
   <% } %>
+  <%- include('../partials/guest-privacy-notice') %>
 </div>
 <script>
   window.MAX_IMAGE_MB = <%= maxImageMb %>;
   window.MAX_VIDEO_MB = <%= maxVideoMb %>;
   window.MAX_FILES = <%= maxFiles %>;
 </script>
-<script src="/js/upload.js?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '2.0.0' %>"></script>
+<script src="/js/upload.js?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.0.0' %>"></script>
 <%- include('../partials/foot') %>

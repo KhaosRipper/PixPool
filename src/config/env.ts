@@ -12,9 +12,9 @@ function readPackageVersion(): string {
   try {
     const raw = fs.readFileSync(path.join(PROJECT_ROOT, 'package.json'), 'utf8');
     const parsed = JSON.parse(raw) as { version?: string };
-    return parsed.version ?? '2.0.0';
+    return parsed.version ?? '3.0.0';
   } catch {
-    return '2.0.0';
+    return '3.0.0';
   }
 }
 
@@ -29,6 +29,8 @@ export const UPLOAD_LIMITS_BOUNDS = {
 
 export const ALLOWED_IMAGE_EXT = ['.jpg', '.jpeg', '.png', '.heic', '.heif', '.webp'] as const;
 export const ALLOWED_VIDEO_EXT = ['.mp4', '.mov'] as const;
+
+const emptyToUndefined = (v: unknown) => (v === '' || v === undefined ? undefined : v);
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).optional(),
@@ -56,6 +58,21 @@ const envSchema = z.object({
     .min(UPLOAD_LIMITS_BOUNDS.filesMin)
     .max(UPLOAD_LIMITS_BOUNDS.filesMax)
     .default(30),
+  STRIPE_SECRET_KEY: z.string().trim().optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().trim().optional(),
+  STRIPE_PRICE_ID_EVENT: z.string().trim().optional(),
+  STRIPE_PRICE_ID_LITE: z.string().trim().optional(),
+  STRIPE_PRICE_ID_PLUS: z.string().trim().optional(),
+  STRIPE_PRICE_ID_PREMIUM: z.string().trim().optional(),
+  SMTP_HOST: z.string().trim().optional(),
+  SMTP_PORT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(65535).default(587)),
+  SMTP_USER: z.string().trim().optional(),
+  SMTP_PASS: z.string().optional(),
+  SMTP_FROM: z.string().trim().optional(),
+  DEFAULT_EVENT_DURATION_DAYS: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(1).max(3650).default(60)
+  ),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
 });
 
@@ -68,6 +85,7 @@ export interface AppConfig {
   BACKUPS_DIR: string;
   SESSIONS_DIR: string;
   ADMIN_CONFIG_PATH: string;
+  USERS_PATH: string;
   ENV_PATH: string;
   APP_VERSION: string;
   NODE_ENV: string;
@@ -79,6 +97,18 @@ export interface AppConfig {
   MAX_UPLOAD_SIZE_IMAGE_MB: number;
   MAX_UPLOAD_SIZE_VIDEO_MB: number;
   MAX_UPLOAD_FILES: number;
+  STRIPE_SECRET_KEY: string | null;
+  STRIPE_WEBHOOK_SECRET: string | null;
+  STRIPE_PRICE_ID_EVENT: string | null;
+  STRIPE_PRICE_ID_LITE: string | null;
+  STRIPE_PRICE_ID_PLUS: string | null;
+  STRIPE_PRICE_ID_PREMIUM: string | null;
+  SMTP_HOST: string | null;
+  SMTP_PORT: number;
+  SMTP_USER: string | null;
+  SMTP_PASS: string | null;
+  SMTP_FROM: string | null;
+  DEFAULT_EVENT_DURATION_DAYS: number;
   LOG_LEVEL: string;
   UPLOAD_LIMITS_BOUNDS: typeof UPLOAD_LIMITS_BOUNDS;
   ALLOWED_IMAGE_EXT: readonly string[];
@@ -119,6 +149,7 @@ export function loadConfig(rawEnv: NodeJS.ProcessEnv = process.env): AppConfig {
     BACKUPS_DIR: path.join(dataDir, 'backups'),
     SESSIONS_DIR: path.join(dataDir, 'sessions'),
     ADMIN_CONFIG_PATH: path.join(dataDir, 'admin-config.json'),
+    USERS_PATH: path.join(dataDir, 'users.json'),
     ENV_PATH: path.join(PROJECT_ROOT, '.env'),
     APP_VERSION: readPackageVersion(),
     NODE_ENV: nodeEnv,
@@ -133,6 +164,18 @@ export function loadConfig(rawEnv: NodeJS.ProcessEnv = process.env): AppConfig {
     MAX_UPLOAD_SIZE_IMAGE_MB: parsed.MAX_UPLOAD_SIZE_IMAGE,
     MAX_UPLOAD_SIZE_VIDEO_MB: parsed.MAX_UPLOAD_SIZE_VIDEO,
     MAX_UPLOAD_FILES: parsed.MAX_UPLOAD_FILES,
+    STRIPE_SECRET_KEY: parsed.STRIPE_SECRET_KEY || null,
+    STRIPE_WEBHOOK_SECRET: parsed.STRIPE_WEBHOOK_SECRET || null,
+    STRIPE_PRICE_ID_EVENT: parsed.STRIPE_PRICE_ID_EVENT || null,
+    STRIPE_PRICE_ID_LITE: parsed.STRIPE_PRICE_ID_LITE || null,
+    STRIPE_PRICE_ID_PLUS: parsed.STRIPE_PRICE_ID_PLUS || null,
+    STRIPE_PRICE_ID_PREMIUM: parsed.STRIPE_PRICE_ID_PREMIUM || null,
+    SMTP_HOST: parsed.SMTP_HOST || null,
+    SMTP_PORT: parsed.SMTP_PORT,
+    SMTP_USER: parsed.SMTP_USER || null,
+    SMTP_PASS: parsed.SMTP_PASS || null,
+    SMTP_FROM: parsed.SMTP_FROM || null,
+    DEFAULT_EVENT_DURATION_DAYS: parsed.DEFAULT_EVENT_DURATION_DAYS,
     LOG_LEVEL: parsed.LOG_LEVEL ?? (nodeEnv === 'test' ? 'silent' : 'info'),
     UPLOAD_LIMITS_BOUNDS,
     ALLOWED_IMAGE_EXT,

@@ -20,8 +20,12 @@ export class AdminService {
     private readonly cfg: AppConfig
   ) {}
 
-  async listEventsWithStats(): Promise<Array<{ event: EventConfig; stats: EventStats }>> {
-    const events = await this.dataStore.listEvents();
+  async listEventsWithStats(
+    ownerId?: string
+  ): Promise<Array<{ event: EventConfig; stats: EventStats }>> {
+    const events = ownerId
+      ? await this.dataStore.getEventsByOwner(ownerId)
+      : await this.dataStore.listEvents();
     return Promise.all(
       events.map(async (event) => ({
         event,

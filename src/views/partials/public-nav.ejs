@@ -1,0 +1,15 @@
+<% const _v = typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.0.0'; %>
+<nav class="navbar public-navbar">
+  <div class="container">
+    <a class="brand" href="/" style="color:inherit;">
+      <img src="/img/pixpool-icon.png?v=<%= _v %>" alt="PixPool" class="brand-logo" width="28" height="28">PixPool
+    </a>
+    <div class="public-nav-links">
+      <a href="/#funktionen">Funktionen</a>
+      <a href="/#ablauf">So funktioniert's</a>
+      <a href="/#preise">Preise</a>
+      <a href="/#faq">FAQ</a>
+    </div>
+    <a href="/admin/login" class="btn btn-secondary btn-sm">Kunden-Login</a>
+  </div>
+</nav>

@@ -1,0 +1,17 @@
+<% const _v = typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.0.0'; %>
+<footer class="public-footer">
+  <div class="container public-footer-inner">
+    <div class="public-footer-links">
+      <a href="/impressum">Impressum</a>
+      <a href="/datenschutz">Datenschutz</a>
+      <a href="/agb">AGB</a>
+      <a href="/avv">AVV (Art. 28 DSGVO)</a>
+      <a href="/admin/login">Kunden-Login</a>
+    </div>
+    <p class="text-muted text-sm mb-0">Powered by PixPool – Open Source unter MIT-Lizenz</p>
+  </div>
+</footer>
+<button type="button" class="theme-toggle" id="theme-toggle" aria-label="Farbschema umschalten" title="Hell-/Dunkelmodus umschalten"></button>
+<script src="/js/theme.js?v=<%= _v %>"></script>
+</body>
+</html>
