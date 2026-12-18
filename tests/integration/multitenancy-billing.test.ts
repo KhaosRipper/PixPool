@@ -1126,7 +1126,18 @@ test('Audio & video guestbook provides separate QR access, media upload, admin p
   assert.equal(uploadRes.body.ok, true);
   const entryId = String(uploadRes.body.id);
 
-  // 4. Admin sieht Eintrag im Gästebuch, kann Datei streamen, als ZIP laden und löschen
+  // 4. Admin sieht Eintrag auf Dashboard, in Moderation und im Gästebuch, kann Datei streamen, als ZIP laden und löschen
+  const adminDash = await plusAgent.get('/admin').expect(200);
+  assert.match(adminDash.text, /Gästebuch \(1\)/);
+
+  const adminMod = await plusAgent.get(`/admin/events/${plusEvent.id}/moderate`).expect(200);
+  assert.match(adminMod.text, /Audio- &amp; Video-Gästebuch \(1\)/);
+  assert.match(adminMod.text, /Tante Erna/);
+  assert.match(
+    adminMod.text,
+    new RegExp(`/admin/events/${plusEvent.id}/gaestebuch/${entryId}/media`)
+  );
+
   const adminGb = await plusAgent.get(`/admin/events/${plusEvent.id}/gaestebuch`).expect(200);
   assert.match(adminGb.text, /Tante Erna/);
   assert.match(adminGb.text, /Sprachnachricht/);

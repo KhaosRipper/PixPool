@@ -30,6 +30,7 @@
   const sendBtn = document.getElementById('gb-send-btn');
   const retakeBtn = document.getElementById('gb-retake-btn');
   const fileInput = document.getElementById('gb-file-input');
+  const sentList = document.getElementById('gb-sent-list');
 
   if (!recordBtn || !stopBtn || !sendBtn || !retakeBtn) return;
 
@@ -43,6 +44,7 @@
   let recordedExt = '.webm';
   let recordedDuration = 0;
   let previewObjectUrl = null;
+  const sentObjectUrls = [];
   let timerHandle = null;
   let startedAt = 0;
 
@@ -263,11 +265,17 @@
     if (recordedDuration > 0) {
       formData.append('durationSeconds', String(Math.round(recordedDuration * 10) / 10));
     }
+    let usedPrompt = '';
     if (promptsEnabled && prompts.length > 0 && (!promptToggle || promptToggle.checked)) {
       const promptValue = prompts[currentPromptIndex] || '';
-      if (promptValue) formData.append('promptText', promptValue);
+      if (promptValue) {
+        usedPrompt = promptValue;
+        formData.append('promptText', promptValue);
+      }
     }
-    formData.append('recording', recordedBlob, `botschaft${recordedExt}`);
+    const sentBlob = recordedBlob;
+    const sentType = mediaType;
+    formData.append('recording', sentBlob, `botschaft${recordedExt}`);
 
     try {
       const res = await fetch(`/e/${eventId}/gaestebuch/upload`, {
@@ -279,6 +287,7 @@
       if (!res.ok) {
         throw new Error(json.error || 'Speichern fehlgeschlagen.');
       }
+      appendSentCard(guestName, sentType, sentBlob, usedPrompt);
       clearPreview();
       updateTimerDisplay(0);
       recordBtn.hidden = false;
@@ -319,7 +328,46 @@
     setStatus('info', 'Datei ausgewählt – prüfe die Vorschau und klicke auf „Botschaft absenden“.');
   });
 
-  window.addEventListener('beforeunload', stopStream);
+  function appendSentCard(name, kind, blob, promptValue) {
+    if (!sentList) return;
+    const item = document.createElement('div');
+    item.className = 'card-flat stack';
+
+    const header = document.createElement('div');
+    header.className = 'row-between text-sm';
+    const title = document.createElement('strong');
+    title.textContent = `${name} · ${kind === 'video' ? 'Videobotschaft' : 'Sprachnachricht'}`;
+    const badge = document.createElement('span');
+    badge.className = 'badge badge-approved';
+    badge.textContent = `Gespeichert · ${new Date().toLocaleTimeString('de-DE')}`;
+    header.appendChild(title);
+    header.appendChild(badge);
+    item.appendChild(header);
+
+    if (promptValue) {
+      const pEl = document.createElement('div');
+      pEl.className = 'text-muted text-sm';
+      pEl.textContent = `Aufgabe: ${promptValue}`;
+      item.appendChild(pEl);
+    }
+
+    const url = URL.createObjectURL(blob);
+    sentObjectUrls.push(url);
+    const player = document.createElement(kind === 'video' ? 'video' : 'audio');
+    player.className = 'gb-media-player';
+    player.controls = true;
+    if (kind === 'video') player.playsInline = true;
+    player.src = url;
+    item.appendChild(player);
+
+    sentList.appendChild(item);
+    sentList.hidden = false;
+  }
+
+  window.addEventListener('beforeunload', () => {
+    stopStream();
+    sentObjectUrls.forEach((url) => URL.revokeObjectURL(url));
+  });
   renderPrompt();
   updateTimerDisplay(0);
 })();

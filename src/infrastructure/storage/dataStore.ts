@@ -467,7 +467,10 @@ export class DataStore {
   }
 
   async getEventStats(eventId: string): Promise<EventStats> {
-    const list = await this.getMetadata(eventId);
+    const [list, guestbookEntries] = await Promise.all([
+      this.getMetadata(eventId),
+      this.getGuestbookEntries(eventId),
+    ]);
     let approved = 0;
     let pending = 0;
     let totalBytes = 0;
@@ -497,6 +500,7 @@ export class DataStore {
       photoCount,
       videoCount,
       totalVideoSeconds: Math.round(totalVideoSeconds * 100) / 100,
+      guestbookCount: guestbookEntries.length,
     };
   }
 

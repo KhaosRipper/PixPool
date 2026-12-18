@@ -1,7 +1,7 @@
 <%- include('../partials/head', { title: 'Admin-Dashboard' }) %>
 <nav class="navbar">
   <div class="container">
-    <span class="brand"><img src="/img/pixpool-icon.png?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.3.0' %>" alt="" class="brand-logo" width="28" height="28">PixPool Admin</span>
+    <span class="brand"><img src="/img/pixpool-icon.png?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.3.1' %>" alt="" class="brand-logo" width="28" height="28">PixPool Admin</span>
     <div class="row">
       <% if (typeof currentRole === 'undefined' || currentRole === 'superadmin') { %>
         <a href="/admin/einstellungen" class="btn btn-secondary btn-sm">Einstellungen</a>
@@ -83,16 +83,18 @@
             <span><strong><%= s.totalUploads %></strong> Uploads</span>
             <span><strong><%= s.approved %></strong> freigegeben</span>
             <span><strong><%= s.guestCount %></strong> Gäste</span>
+            <span><strong><%= s.guestbookCount %></strong> Gästebuch</span>
             <span><strong><%= (s.totalBytes / (1024*1024)).toFixed(1) %> MB</strong></span>
           </div>
           <div class="row mt-1">
             <a href="/admin/events/<%= e.id %>" class="btn btn-secondary btn-sm">Einstellungen</a>
             <a href="/admin/events/<%= e.id %>/moderate" class="btn btn-primary btn-sm">Moderieren</a>
+            <a href="/admin/events/<%= e.id %>/gaestebuch" class="btn btn-outline btn-sm">Gästebuch (<%= s.guestbookCount %>)</a>
           </div>
         </div>
       <% }) %>
     </div>
   <% } %>
 </div>
-<script src="/js/admin.js?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.3.0' %>"></script>
+<script src="/js/admin.js?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.3.1' %>"></script>
 <%- include('../partials/foot') %>

@@ -514,8 +514,11 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
 
   router.get('/events/:id/moderate', async (req, res) => {
     const event = await loadAuthorizedEvent(req);
-    const guestGroups = await adminService.getGroupedPhotos(event.id);
-    res.render('admin/moderate', { event, guestGroups });
+    const [guestGroups, guestbookEntries] = await Promise.all([
+      adminService.getGroupedPhotos(event.id),
+      dataStore.getGuestbookEntries(event.id),
+    ]);
+    res.render('admin/moderate', { event, guestGroups, guestbookEntries });
   });
 
   router.post('/events/:id/photos/:photoId/approve', verifyCsrfToken, async (req, res) => {
@@ -618,7 +621,7 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
   router.post('/events/:id/gaestebuch/:entryId/delete', verifyCsrfToken, async (req, res) => {
     const event = await loadAuthorizedEvent(req);
     await dataStore.deleteGuestbookEntry(event.id, String(req.params.entryId ?? ''));
-    res.redirect(`/admin/events/${event.id}/gaestebuch`);
+    res.redirect(req.get('referer') || `/admin/events/${event.id}/gaestebuch`);
   });
 
   return router;

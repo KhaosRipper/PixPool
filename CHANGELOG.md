@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.3.1 - 2026-12-18
+
+- **Gästebuch-Botschaften direkt sichtbar gemacht**: Gespeicherte Sprachnachrichten und Videobotschaften werden nun direkt auf dem Admin-Dashboard (Statistik + Button `Gästebuch (N)`), in der Event-Moderation (`/admin/events/:id/moderate` im eigenen Abschnitt unterhalb der Fotos mit Player, Download & Lösch-Button) sowie nach dem Absenden direkt beim Gast in `#gb-sent-list` angezeigt.
+
 ## 3.3.0 - 2026-12-18
 
 - **Audio- & Video-Gästebuch im Browser**: Gäste hinterlassen ohne App Sprachnachrichten oder Videobotschaften in einem separaten Bereich (`/e/:id/gaestebuch`) inkl. `MediaRecorder`-Vorschau, Timer und Datei-Upload-Fallback (`Permissions-Policy: camera=(self), microphone=(self)`).

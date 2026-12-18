@@ -1,0 +1,36 @@
+<div class="gb-entry-grid">
+  <% entries.forEach(function(entry) { %>
+    <article class="card stack">
+      <div class="row-between">
+        <div>
+          <strong><%= entry.guestName %></strong>
+          <div class="text-muted text-sm"><%= new Date(entry.createdAt).toLocaleString('de-DE') %></div>
+        </div>
+        <span class="badge <%= entry.type === 'video' ? 'badge-pending' : 'badge-approved' %>">
+          <%= entry.type === 'video' ? 'Videobotschaft' : 'Sprachnachricht' %>
+        </span>
+      </div>
+
+      <% if (entry.promptText) { %>
+        <div class="card-flat text-sm"><strong>Aufgabe:</strong> <%= entry.promptText %></div>
+      <% } %>
+
+      <% if (entry.type === 'video') { %>
+        <video class="gb-media-player" controls playsinline preload="metadata" src="/admin/events/<%= event.id %>/gaestebuch/<%= entry.id %>/media"></video>
+      <% } else { %>
+        <audio class="gb-media-player" controls preload="metadata" src="/admin/events/<%= event.id %>/gaestebuch/<%= entry.id %>/media"></audio>
+      <% } %>
+
+      <div class="row-between text-sm">
+        <span class="text-muted"><%= (entry.size / (1024 * 1024)).toFixed(2) %> MB</span>
+        <div class="row">
+          <a class="btn btn-outline btn-sm" href="/admin/events/<%= event.id %>/gaestebuch/<%= entry.id %>/media" download>Download</a>
+          <form method="POST" action="/admin/events/<%= event.id %>/gaestebuch/<%= entry.id %>/delete" data-confirm="Diesen Gästebuch-Eintrag wirklich löschen?">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn btn-danger btn-sm">Löschen</button>
+          </form>
+        </div>
+      </div>
+    </article>
+  <% }) %>
+</div>

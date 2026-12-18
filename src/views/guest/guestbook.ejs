@@ -1,5 +1,5 @@
 <%- include('../partials/head', { title: 'Audio- & Video-Gästebuch – ' + event.name, template: event.template, csrfToken: csrfToken }) %>
-<% const _v = typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.3.0'; %>
+<% const _v = typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.3.1'; %>
 <div
   class="container stack"
   id="gb-app"
@@ -80,6 +80,10 @@
         </div>
       </details>
     </div>
+
+    <section class="card stack" id="gb-sent-list" hidden>
+      <h2 class="mt-0 mb-0" style="font-size:1.05rem;">Deine gesendeten Botschaften</h2>
+    </section>
   <% } %>
 
   <%- include('../partials/guest-privacy-notice') %>

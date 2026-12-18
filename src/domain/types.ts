@@ -139,6 +139,7 @@ export interface EventStats {
   photoCount: number;
   videoCount: number;
   totalVideoSeconds: number;
+  guestbookCount: number;
 }
 
 export interface UploadLimits {
