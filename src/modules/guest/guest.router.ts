@@ -3,9 +3,16 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import multer from 'multer';
-import type { EventConfig, GuestSessionState, UploadLimits } from '../../domain/types.js';
+import type {
+  EventConfig,
+  GuestbookMediaType,
+  GuestSessionState,
+  UploadLimits,
+} from '../../domain/types.js';
+import { GUESTBOOK_PROMPTS } from '../../config/guestbookPrompts.js';
+import { planSupportsGuestbookPrompts } from '../../config/plans.js';
 import type { AppLogger } from '../../infrastructure/logger.js';
-import { classifyFile } from '../../infrastructure/media/fileType.js';
+import { classifyFile, verifyGuestbookMagicBytes } from '../../infrastructure/media/fileType.js';
 import { streamZip } from '../../infrastructure/media/zipStream.js';
 import type { DataStore } from '../../infrastructure/storage/dataStore.js';
 import {
@@ -18,7 +25,11 @@ import { formatLockoutMessage, type BruteForceGuard } from '../../middleware/bru
 import { ensureCsrfToken, extractCsrfToken, verifyCsrfToken } from '../../middleware/csrf.js';
 import type { RateLimiters } from '../../middleware/rateLimit.js';
 import { uploadWindowOpen } from '../../shared/eventWindows.js';
-import { makeGuestFolderName, sanitizeDisplayName } from '../../shared/sanitize.js';
+import {
+  makeGuestFolderName,
+  sanitizeDisplayName,
+  stripControlChars,
+} from '../../shared/sanitize.js';
 import { downloadZipSchema } from './guest.schemas.js';
 import type { GuestService } from './guest.service.js';
 
@@ -104,8 +115,92 @@ export function createGuestRouter(deps: GuestRouterDeps): Router {
     });
   }
 
+  function createGuestbookUploadMiddleware(limits: UploadLimits) {
+    return multer({
+      storage: multer.diskStorage({
+        destination: (req: EventRequest, _file, cb) => {
+          void (async () => {
+            try {
+              const dir = dataStore.paths(req.event!.id).guestbookDir;
+              await fs.mkdir(dir, { recursive: true });
+              cb(null, dir);
+            } catch (err) {
+              cb(err as Error, '');
+            }
+          })();
+        },
+        filename: (_req, file, cb) => {
+          const ext = path.extname(file.originalname).toLowerCase() || '.webm';
+          const safeExt = /^\.[a-z0-9]{2,5}$/.test(ext) ? ext : '.webm';
+          cb(null, `${crypto.randomUUID()}${safeExt}`);
+        },
+      }),
+      limits: {
+        fileSize: limits.maxVideoMb * 1024 * 1024,
+        files: 1,
+      },
+    });
+  }
+
+  async function guestbookPromptsAllowed(event: EventConfig): Promise<boolean> {
+    if (!event.guestbook.enabled || !event.guestbook.enablePrompts) return false;
+    if (!event.ownerId || event.ownerId === 'superadmin') return true;
+    const owner = await dataStore.getUserById(event.ownerId);
+    return planSupportsGuestbookPrompts(owner?.plan);
+  }
+
+  function tryAuthenticatePassword(
+    req: EventRequest,
+    res: Response,
+    candidate: unknown,
+    nextTarget: string,
+    redirectTarget: string,
+    logContext: string
+  ): void {
+    const event = req.event!;
+    const gs = guestSessionOf(req);
+    const ip = req.ip || 'unknown';
+    const key = `guest:${ip}:${event.id}`;
+    const lockStatus = bruteForce.check([key]);
+    if (lockStatus.blocked) {
+      res.setHeader('Retry-After', String(lockStatus.retryAfterSeconds));
+      res.status(429).render('guest/login', {
+        error: formatLockoutMessage(lockStatus.retryAfterSeconds),
+        prefillPwd: '',
+        nextTarget,
+      });
+      return;
+    }
+    if (guestService.passwordMatches(candidate, event.password)) {
+      bruteForce.recordSuccess([key]);
+      gs.authenticated = true;
+      res.redirect(redirectTarget);
+      return;
+    }
+    const fail = bruteForce.recordFailure([key]);
+    logger.warn(
+      { ip, eventId: event.id, locked: fail.locked, retryAfterSeconds: fail.retryAfterSeconds },
+      logContext
+    );
+    if (fail.locked) {
+      res.setHeader('Retry-After', String(fail.retryAfterSeconds));
+      res.status(429).render('guest/login', {
+        error: formatLockoutMessage(fail.retryAfterSeconds),
+        prefillPwd: '',
+        nextTarget,
+      });
+      return;
+    }
+    res.status(401).render('guest/login', {
+      error: 'Falsches Passwort.',
+      prefillPwd: '',
+      nextTarget,
+    });
+  }
+
   async function discardUploadedFiles(req: Request): Promise<void> {
     const files = (req.files as Express.Multer.File[] | undefined) ?? [];
+    if (req.file) files.push(req.file);
     await Promise.all(files.map((f) => fs.rm(f.path, { force: true }).catch(() => undefined)));
   }
 
@@ -113,44 +208,24 @@ export function createGuestRouter(deps: GuestRouterDeps): Router {
     const event = req.event!;
     const gs = guestSessionOf(req);
     const pwd = typeof req.query.pwd === 'string' ? req.query.pwd : undefined;
+    const nextTarget = req.query.next === 'gaestebuch' ? 'gaestebuch' : '';
+    const redirectTarget =
+      nextTarget === 'gaestebuch' ? `/e/${event.id}/gaestebuch` : `/e/${event.id}`;
 
     if (pwd && !gs.authenticated) {
-      const ip = req.ip || 'unknown';
-      const key = `guest:${ip}:${event.id}`;
-      const lockStatus = bruteForce.check([key]);
-      if (lockStatus.blocked) {
-        res.setHeader('Retry-After', String(lockStatus.retryAfterSeconds));
-        res.status(429).render('guest/login', {
-          error: formatLockoutMessage(lockStatus.retryAfterSeconds),
-          prefillPwd: '',
-        });
-        return;
-      }
-      if (guestService.passwordMatches(pwd, event.password)) {
-        bruteForce.recordSuccess([key]);
-        gs.authenticated = true;
-        res.redirect(`/e/${event.id}`);
-        return;
-      }
-      const fail = bruteForce.recordFailure([key]);
-      logger.warn(
-        { ip, eventId: event.id, locked: fail.locked, retryAfterSeconds: fail.retryAfterSeconds },
+      tryAuthenticatePassword(
+        req,
+        res,
+        pwd,
+        nextTarget,
+        redirectTarget,
         'Fehlgeschlagener Gast-Login (Link-Passwort)'
       );
-      if (fail.locked) {
-        res.setHeader('Retry-After', String(fail.retryAfterSeconds));
-        res.status(429).render('guest/login', {
-          error: formatLockoutMessage(fail.retryAfterSeconds),
-          prefillPwd: '',
-        });
-        return;
-      }
-      res.status(401).render('guest/login', { error: 'Falsches Passwort.', prefillPwd: '' });
       return;
     }
 
     if (!gs.authenticated) {
-      res.render('guest/login', { error: null, prefillPwd: '' });
+      res.render('guest/login', { error: null, prefillPwd: '', nextTarget });
       return;
     }
     if (!gs.guestName) {
@@ -162,40 +237,175 @@ export function createGuestRouter(deps: GuestRouterDeps): Router {
 
   router.post('/login', limiters.loginLimiter, verifyCsrfToken, (req: EventRequest, res) => {
     const event = req.event!;
-    const gs = guestSessionOf(req);
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const ip = req.ip || 'unknown';
-    const key = `guest:${ip}:${event.id}`;
-    const lockStatus = bruteForce.check([key]);
-    if (lockStatus.blocked) {
-      res.setHeader('Retry-After', String(lockStatus.retryAfterSeconds));
-      res.status(429).render('guest/login', {
-        error: formatLockoutMessage(lockStatus.retryAfterSeconds),
-        prefillPwd: '',
-      });
-      return;
-    }
-    if (guestService.passwordMatches(body.password, event.password)) {
-      bruteForce.recordSuccess([key]);
-      gs.authenticated = true;
-      res.redirect(`/e/${event.id}`);
-      return;
-    }
-    const fail = bruteForce.recordFailure([key]);
-    logger.warn(
-      { ip, eventId: event.id, locked: fail.locked, retryAfterSeconds: fail.retryAfterSeconds },
+    const nextTarget = body.next === 'gaestebuch' ? 'gaestebuch' : '';
+    const redirectTarget =
+      nextTarget === 'gaestebuch' ? `/e/${event.id}/gaestebuch` : `/e/${event.id}`;
+    tryAuthenticatePassword(
+      req,
+      res,
+      body.password,
+      nextTarget,
+      redirectTarget,
       'Fehlgeschlagener Gast-Login'
     );
-    if (fail.locked) {
-      res.setHeader('Retry-After', String(fail.retryAfterSeconds));
-      res.status(429).render('guest/login', {
-        error: formatLockoutMessage(fail.retryAfterSeconds),
-        prefillPwd: '',
+  });
+
+  router.get('/gaestebuch', async (req: EventRequest, res) => {
+    const event = req.event!;
+    const gs = guestSessionOf(req);
+    const pwd = typeof req.query.pwd === 'string' ? req.query.pwd : undefined;
+
+    if (pwd && !gs.authenticated) {
+      tryAuthenticatePassword(
+        req,
+        res,
+        pwd,
+        'gaestebuch',
+        `/e/${event.id}/gaestebuch`,
+        'Fehlgeschlagener Gästebuch-Login (Link-Passwort)'
+      );
+      return;
+    }
+
+    if (!gs.authenticated) {
+      res.render('guest/login', { error: null, prefillPwd: '', nextTarget: 'gaestebuch' });
+      return;
+    }
+
+    if (!event.guestbook.enabled) {
+      res.status(403).render('error', {
+        title: 'Gästebuch deaktiviert',
+        message: 'Das Audio- & Video-Gästebuch ist für dieses Event derzeit nicht aktiv.',
       });
       return;
     }
-    res.status(401).render('guest/login', { error: 'Falsches Passwort.', prefillPwd: '' });
+
+    const occasionSet = GUESTBOOK_PROMPTS[event.guestbook.occasion];
+    const [limits, promptsEnabled] = await Promise.all([
+      dataStore.getUploadLimits(),
+      guestbookPromptsAllowed(event),
+    ]);
+
+    res.render('guest/guestbook', {
+      guestName: gs.guestName ?? '',
+      open: uploadWindowOpen(event),
+      occasionLabel: occasionSet.label,
+      headline: occasionSet.headline,
+      subtitle: occasionSet.subtitle,
+      promptsEnabled,
+      prompts: promptsEnabled ? occasionSet.prompts : [],
+      maxVideoMb: limits.maxVideoMb,
+    });
   });
+
+  router.post(
+    '/gaestebuch/upload',
+    requireGuestAuth,
+    limiters.uploadLimiter,
+    (req: EventRequest, res, next) => {
+      if (!req.event!.guestbook.enabled) {
+        res.status(403).json({ error: 'Das Audio- & Video-Gästebuch ist deaktiviert.' });
+        return;
+      }
+      if (!uploadWindowOpen(req.event!)) {
+        res
+          .status(403)
+          .json({ error: 'Das Upload-Zeitfenster für dieses Event ist derzeit geschlossen.' });
+        return;
+      }
+      next();
+    },
+    async (req: EventRequest, res, next) => {
+      const limits = await dataStore.getUploadLimits();
+      req.uploadLimits = limits;
+      createGuestbookUploadMiddleware(limits).single('recording')(req, res, (err) => {
+        if (err) {
+          const code = (err as { code?: string }).code;
+          const msg =
+            code === 'LIMIT_FILE_SIZE'
+              ? `Die Aufnahme überschreitet das Limit von ${limits.maxVideoMb} MB.`
+              : err instanceof Error
+                ? err.message
+                : String(err);
+          res.status(400).json({ error: msg });
+          return;
+        }
+        next();
+      });
+    },
+    async (req, _res, next) => {
+      const sent = extractCsrfToken(req);
+      if (!sent || sent !== req.session.csrfToken) {
+        await discardUploadedFiles(req);
+      }
+      next();
+    },
+    verifyCsrfToken,
+    async (req: EventRequest, res) => {
+      const event = req.event!;
+      const gs = guestSessionOf(req);
+      if (!req.file) {
+        res.status(400).json({ error: 'Keine Aufnahme empfangen.' });
+        return;
+      }
+
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const guestName = sanitizeDisplayName(body.guestName ?? gs.guestName ?? '').slice(0, 80);
+      if (!guestName) {
+        await discardUploadedFiles(req);
+        res.status(400).json({ error: 'Bitte gib deinen Namen ein.' });
+        return;
+      }
+
+      const mediaType: GuestbookMediaType = body.mediaType === 'video' ? 'video' : 'audio';
+      const magic = await verifyGuestbookMagicBytes(req.file.path, mediaType);
+      if (!magic.ok) {
+        await discardUploadedFiles(req);
+        res.status(400).json({
+          error:
+            'Ungültiges Audio- oder Videoformat. Bitte direkt über den Browser aufnehmen oder eine gültige Datei wählen.',
+        });
+        return;
+      }
+
+      let storedFilename = req.file.filename;
+      if (path.extname(storedFilename).toLowerCase() !== magic.ext) {
+        const nextName = `${crypto.randomUUID()}${magic.ext}`;
+        const nextPath = path.join(path.dirname(req.file.path), nextName);
+        await fs.rename(req.file.path, nextPath);
+        storedFilename = nextName;
+      }
+
+      const rawDuration = Number(body.durationSeconds);
+      const durationSeconds =
+        Number.isFinite(rawDuration) && rawDuration > 0 && rawDuration <= 3600
+          ? Math.round(rawDuration * 10) / 10
+          : undefined;
+
+      const promptsAllowed = await guestbookPromptsAllowed(event);
+      const promptText = promptsAllowed
+        ? stripControlChars(body.promptText).trim().slice(0, 240)
+        : '';
+
+      if (!gs.guestName) {
+        gs.guestName = guestName;
+        gs.guestFolder = makeGuestFolderName(guestName);
+      }
+
+      const entry = await dataStore.addGuestbookEntry(event.id, {
+        guestName,
+        type: mediaType,
+        mimeType: magic.mimeType,
+        storedFilename,
+        size: req.file.size,
+        ...(durationSeconds !== undefined ? { durationSeconds } : {}),
+        ...(promptText ? { promptText } : {}),
+      });
+
+      res.json({ ok: true, id: entry.id });
+    }
+  );
 
   router.post('/name', requireGuestAuth, verifyCsrfToken, async (req: EventRequest, res) => {
     const event = req.event!;

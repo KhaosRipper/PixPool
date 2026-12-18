@@ -825,6 +825,63 @@ mark.legal-placeholder {
   line-height: 1.45;
 }
 
+/* ---------- Audio- & Video-Gästebuch ---------- */
+.gb-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.gb-prompt-box {
+  border-left: 4px solid var(--color-primary);
+}
+.gb-prompt-text {
+  font-size: 1.02rem;
+  font-weight: 600;
+}
+.gb-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--color-tile-bg);
+  border: 1px solid var(--color-border);
+}
+.gb-video-preview,
+.gb-media-player {
+  width: 100%;
+  max-height: 320px;
+  border-radius: 10px;
+  background: #000;
+}
+audio.gb-media-player {
+  background: transparent;
+}
+.gb-audio-visual {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.gb-rec-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #d93025;
+  animation: gb-pulse 1s infinite ease-in-out;
+}
+@keyframes gb-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.85); }
+}
+.gb-entry-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+
 @media (max-width: 820px) {
   .hero-grid { grid-template-columns: 1fr; }
   .pricing-grid { grid-template-columns: 1fr; }

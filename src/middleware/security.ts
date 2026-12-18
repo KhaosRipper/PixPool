@@ -22,7 +22,7 @@ export function createSecurityMiddleware(): RequestHandler[] {
   });
 
   const extraHeaders: RequestHandler = (req, res, next) => {
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()');
     if (req.secure) {
       res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     }

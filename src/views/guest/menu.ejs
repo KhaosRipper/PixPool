@@ -24,6 +24,17 @@
         <strong>Galerie ansehen</strong>
         <span class="text-muted text-sm">Freigegebene Fotos entdecken</span>
       </a>
+      <% if (!event.guestbook || event.guestbook.enabled) { %>
+        <a class="big-choice" href="/e/<%= event.id %>/gaestebuch">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <rect x="9" y="2" width="6" height="11" rx="3"/>
+            <path d="M5 10v2a7 7 0 0 0 14 0v-2"/>
+            <path d="M12 19v3M8 22h8"/>
+          </svg>
+          <strong>Audio- &amp; Videogästebuch</strong>
+          <span class="text-muted text-sm">Sprach- &amp; Videobotschaft aufnehmen</span>
+        </a>
+      <% } %>
     </div>
   </div>
 </div>

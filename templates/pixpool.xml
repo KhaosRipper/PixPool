@@ -10,7 +10,7 @@
   <Project>https://github.com/KhaosRipper/PixPool</Project>
   <Overview>PixPool sammelt Fotos und Videos der Gäste einer Feier: QR-Code oder NFC-Tag teilen, Gäste laden vom Telefon hoch, Galerie und Verwaltung auf dem eigenen Server.</Overview>
   <Category>MediaServer:Photos Cloud:</Category>
-  <Icon>https://raw.githubusercontent.com/KhaosRipper/PixPool/main/pixpool-icon.png?v=3.2.0</Icon>
+  <Icon>https://raw.githubusercontent.com/KhaosRipper/PixPool/main/pixpool-icon.png?v=3.3.0</Icon>
   <WebUI>http://[IP]:[PORT:3005]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/KhaosRipper/PixPool/main/templates/pixpool.xml</TemplateURL>
   <Config Name="WebUI-Port" Target="3005" Default="3005" Mode="tcp" Description="Port der Weboberfläche" Type="Port" Display="always" Required="true" Mask="false">3005</Config>

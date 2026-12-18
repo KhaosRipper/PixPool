@@ -1,3 +1,4 @@
+import type { GuestbookOccasion } from '../config/guestbookPrompts.js';
 import type { PlanId } from '../config/plans.js';
 
 export type PhotoStatus = 'pending' | 'approved' | 'rejected';
@@ -59,6 +60,26 @@ export interface CreateCustomerUserInput {
   createdAt?: string;
 }
 
+export type GuestbookMediaType = 'audio' | 'video';
+
+export interface GuestbookConfig {
+  enabled: boolean;
+  occasion: GuestbookOccasion;
+  enablePrompts: boolean;
+}
+
+export interface GuestbookEntry {
+  id: string;
+  guestName: string;
+  type: GuestbookMediaType;
+  mimeType: string;
+  storedFilename: string;
+  size: number;
+  durationSeconds?: number;
+  promptText?: string;
+  createdAt: string;
+}
+
 export interface EventConfig {
   id: string;
   ownerId?: string;
@@ -71,6 +92,7 @@ export interface EventConfig {
   autoApprove: boolean;
   backup: BackupConfig;
   archived: boolean;
+  guestbook: GuestbookConfig;
   createdAt: string;
   updatedAt: string;
 }
@@ -87,6 +109,7 @@ export interface CreateEventInput {
   autoApprove?: boolean;
   backup?: BackupConfig;
   archived?: boolean;
+  guestbook?: Partial<GuestbookConfig>;
 }
 
 export interface PhotoRecord {

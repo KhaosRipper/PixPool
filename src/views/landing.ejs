@@ -1,4 +1,4 @@
-<% const _v = typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.2.0'; %>
+<% const _v = typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.3.0'; %>
 <%- include('partials/head', {
   title: 'Event-Fotogalerie mit QR-Code & NFC',
   robots: 'index, follow',
@@ -160,6 +160,10 @@
               <li><%= tier.maxPhotos !== null ? 'Bis zu ' + tier.maxPhotos.toLocaleString('de-DE') + ' Fotos' : 'Unbegrenzte Fotos' %></li>
               <li>Bis zu <strong><%= tier.maxVideoMinutes %> Min.</strong> Videos (Originalqualität)</li>
               <li>1 Event-Galerie &amp; unbegrenzte Gäste</li>
+              <li>Audio- &amp; Video-Gästebuch mit eigenem QR-Code</li>
+              <% if (tier.guestbookPrompts) { %>
+                <li>Zufällige Aufgaben für Audio-/Videobotschaften (optional)</li>
+              <% } %>
               <li>Alle 14 Designs, QR-Druckvorlagen &amp; NFC</li>
               <li>Kompletter ZIP-Gesamtdownload</li>
             </ul>

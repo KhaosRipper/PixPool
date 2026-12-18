@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { ALLOWED_IMAGE_EXT, ALLOWED_VIDEO_EXT } from '../../config/env.js';
-import type { MediaType } from '../../domain/types.js';
+import type { GuestbookMediaType, MediaType } from '../../domain/types.js';
 
 export interface FileClassification {
   type: MediaType;
@@ -70,6 +70,76 @@ export async function verifyMagicBytes(
     const buf = Buffer.alloc(16);
     const { bytesRead } = await fh.read(buf, 0, 16, 0);
     return detectMagicType(buf.subarray(0, bytesRead)) === expectedType;
+  } finally {
+    await fh.close();
+  }
+}
+
+export function detectGuestbookFormat(
+  buf: Buffer,
+  expectedType: GuestbookMediaType
+): { ext: string; mimeType: string } | null {
+  if (buf.length < 12) return null;
+
+  // WebM / Matroska EBML header: 1A 45 DF A3
+  if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) {
+    return { ext: '.webm', mimeType: expectedType === 'audio' ? 'audio/webm' : 'video/webm' };
+  }
+
+  // Ogg container (Opus / Vorbis / Theora): OggS
+  if (buf.subarray(0, 4).toString('ascii') === 'OggS') {
+    return { ext: '.ogg', mimeType: expectedType === 'audio' ? 'audio/ogg' : 'video/ogg' };
+  }
+
+  // ISO-BMFF / MP4 / M4A / MOV
+  const boxType = buf.subarray(4, 8).toString('ascii');
+  if (boxType === 'ftyp') {
+    const brand = buf.subarray(8, 12).toString('ascii').toLowerCase();
+    if (HEIF_BRANDS.has(brand)) return null;
+    if (expectedType === 'audio') {
+      return { ext: brand === 'm4a ' ? '.m4a' : '.mp4', mimeType: 'audio/mp4' };
+    }
+    return brand === 'qt  '
+      ? { ext: '.mov', mimeType: 'video/quicktime' }
+      : { ext: '.mp4', mimeType: 'video/mp4' };
+  }
+
+  if (expectedType === 'video' && QT_LEGACY_ATOMS.has(boxType)) {
+    return { ext: '.mov', mimeType: 'video/quicktime' };
+  }
+
+  if (expectedType === 'audio') {
+    // WAV: RIFF....WAVE
+    if (
+      buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buf.subarray(8, 12).toString('ascii') === 'WAVE'
+    ) {
+      return { ext: '.wav', mimeType: 'audio/wav' };
+    }
+    // MP3: ID3 tag oder MPEG audio frame sync
+    const b0 = buf[0] ?? 0;
+    const b1 = buf[1] ?? 0;
+    if (
+      buf.subarray(0, 3).toString('ascii') === 'ID3' ||
+      (b0 === 0xff && (b1 & 0xe0) === 0xe0 && (b1 & 0x06) !== 0x00)
+    ) {
+      return { ext: '.mp3', mimeType: 'audio/mpeg' };
+    }
+  }
+
+  return null;
+}
+
+export async function verifyGuestbookMagicBytes(
+  filePath: string,
+  expectedType: GuestbookMediaType
+): Promise<{ ok: boolean; ext: string; mimeType: string }> {
+  const fh = await fs.open(filePath, 'r');
+  try {
+    const buf = Buffer.alloc(16);
+    const { bytesRead } = await fh.read(buf, 0, 16, 0);
+    const detected = detectGuestbookFormat(buf.subarray(0, bytesRead), expectedType);
+    return detected ? { ok: true, ...detected } : { ok: false, ext: '', mimeType: '' };
   } finally {
     await fh.close();
   }

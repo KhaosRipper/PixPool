@@ -2,6 +2,10 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { AppConfig } from '../../config/env.js';
+import {
+  getDefaultOccasionForTemplate,
+  isValidGuestbookOccasion,
+} from '../../config/guestbookPrompts.js';
 import { isValidPlanId, PLANS } from '../../config/plans.js';
 import type {
   AdminConfig,
@@ -10,6 +14,8 @@ import type {
   CustomerUser,
   EventConfig,
   EventStats,
+  GuestbookConfig,
+  GuestbookEntry,
   PhotoRecord,
   PhotoStatus,
   UploadLimits,
@@ -19,6 +25,7 @@ import { JsonStore } from './jsonStore.js';
 export interface EventPaths {
   eventDir: string;
   uploadsDir: string;
+  guestbookDir: string;
   guestDir: (guestFolder: string) => string;
   originalDir: (guestFolder: string) => string;
   thumbsDir: (guestFolder: string) => string;
@@ -46,6 +53,14 @@ export class DataStore {
     return path.join(this.eventDir(eventId), 'uploads');
   }
 
+  private guestbookDir(eventId: string): string {
+    return path.join(this.eventDir(eventId), 'guestbook');
+  }
+
+  private guestbookPath(eventId: string): string {
+    return path.join(this.eventDir(eventId), 'guestbook.json');
+  }
+
   private guestDir(eventId: string, guestFolder: string): string {
     return path.join(this.uploadsDir(eventId), guestFolder);
   }
@@ -54,6 +69,7 @@ export class DataStore {
     return {
       eventDir: this.eventDir(eventId),
       uploadsDir: this.uploadsDir(eventId),
+      guestbookDir: this.guestbookDir(eventId),
       guestDir: (gf) => this.guestDir(eventId, gf),
       originalDir: (gf) => path.join(this.guestDir(eventId, gf), 'original'),
       thumbsDir: (gf) => path.join(this.guestDir(eventId, gf), 'thumbs'),
@@ -240,9 +256,31 @@ export class DataStore {
     return events.filter((e) => e.ownerId === ownerId);
   }
 
+  private normalizeGuestbookConfig(
+    raw: Partial<GuestbookConfig> | undefined,
+    template: string
+  ): GuestbookConfig {
+    return {
+      enabled: raw?.enabled ?? true,
+      occasion: isValidGuestbookOccasion(raw?.occasion)
+        ? raw.occasion
+        : getDefaultOccasionForTemplate(template),
+      enablePrompts: Boolean(raw?.enablePrompts),
+    };
+  }
+
+  private normalizeEvent(raw: EventConfig | null): EventConfig | null {
+    if (!raw) return null;
+    return {
+      ...raw,
+      guestbook: this.normalizeGuestbookConfig(raw.guestbook, raw.template),
+    };
+  }
+
   async getEvent(eventId: string): Promise<EventConfig | null> {
     if (!eventId) return null;
-    return this.store.readJson<EventConfig | null>(this.configPath(eventId), null);
+    const raw = await this.store.readJson<EventConfig | null>(this.configPath(eventId), null);
+    return this.normalizeEvent(raw);
   }
 
   async createEvent(data: CreateEventInput): Promise<EventConfig> {
@@ -260,26 +298,41 @@ export class DataStore {
       autoApprove: Boolean(data.autoApprove),
       backup: data.backup ?? { enabled: false, intervalHours: 24, lastBackupAt: null },
       archived: Boolean(data.archived),
+      guestbook: this.normalizeGuestbookConfig(data.guestbook, data.template),
       createdAt: now,
       updatedAt: now,
     };
-    await fs.mkdir(this.uploadsDir(id), { recursive: true });
+    await Promise.all([
+      fs.mkdir(this.uploadsDir(id), { recursive: true }),
+      fs.mkdir(this.guestbookDir(id), { recursive: true }),
+    ]);
     await this.store.updateJson<EventConfig | null>(this.configPath(id), null, () => event);
     await this.store.updateJson<PhotoRecord[]>(this.metadataPath(id), [], (m) => m);
+    await this.store.updateJson<GuestbookEntry[]>(this.guestbookPath(id), [], (g) => g);
     return event;
   }
 
   async updateEvent(eventId: string, patch: Partial<EventConfig>): Promise<EventConfig> {
-    return this.store.updateJson<EventConfig | null>(this.configPath(eventId), null, (current) => {
-      if (!current) throw new Error('Event nicht gefunden');
-      return {
-        ...current,
-        ...patch,
-        id: current.id,
-        createdAt: current.createdAt,
-        updatedAt: new Date().toISOString(),
-      };
-    }) as Promise<EventConfig>;
+    const updated = await this.store.updateJson<EventConfig | null>(
+      this.configPath(eventId),
+      null,
+      (current) => {
+        if (!current) throw new Error('Event nicht gefunden');
+        const nextTemplate = patch.template ?? current.template;
+        return {
+          ...current,
+          ...patch,
+          id: current.id,
+          guestbook: this.normalizeGuestbookConfig(
+            patch.guestbook ?? current.guestbook,
+            nextTemplate
+          ),
+          createdAt: current.createdAt,
+          updatedAt: new Date().toISOString(),
+        };
+      }
+    );
+    return this.normalizeEvent(updated)!;
   }
 
   async deleteEvent(eventId: string): Promise<void> {
@@ -474,5 +527,48 @@ export class DataStore {
       });
     }
     return dest;
+  }
+
+  // ---------- Audio- & Video-Gästebuch ----------
+
+  async getGuestbookEntries(eventId: string): Promise<GuestbookEntry[]> {
+    const entries = await this.store.readJson<GuestbookEntry[]>(this.guestbookPath(eventId), []);
+    return [...entries].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  }
+
+  async getGuestbookEntry(eventId: string, entryId: string): Promise<GuestbookEntry | null> {
+    const entries = await this.getGuestbookEntries(eventId);
+    return entries.find((entry) => entry.id === entryId) ?? null;
+  }
+
+  async addGuestbookEntry(
+    eventId: string,
+    input: Omit<GuestbookEntry, 'id' | 'createdAt'>
+  ): Promise<GuestbookEntry> {
+    await fs.mkdir(this.guestbookDir(eventId), { recursive: true });
+    const entry: GuestbookEntry = {
+      id: crypto.randomUUID(),
+      createdAt: new Date().toISOString(),
+      ...input,
+    };
+    await this.store.updateJson<GuestbookEntry[]>(this.guestbookPath(eventId), [], (list) => {
+      list.push(entry);
+      return list;
+    });
+    return entry;
+  }
+
+  async deleteGuestbookEntry(eventId: string, entryId: string): Promise<void> {
+    const existing = await this.getGuestbookEntry(eventId, entryId);
+    if (existing) {
+      await fs
+        .rm(path.join(this.guestbookDir(eventId), existing.storedFilename), { force: true })
+        .catch(() => undefined);
+    }
+    await this.store.updateJson<GuestbookEntry[]>(this.guestbookPath(eventId), [], (list) =>
+      list.filter((entry) => entry.id !== entryId)
+    );
   }
 }

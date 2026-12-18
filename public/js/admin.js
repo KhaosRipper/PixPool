@@ -34,6 +34,7 @@
     });
   }
   attachCopyHandler(document.getElementById('copy-link'));
+  attachCopyHandler(document.getElementById('copy-guestbook-link'));
   attachCopyHandler(document.getElementById('nfc-copy-url'));
 
   // NFC-Tag Modal & Web NFC

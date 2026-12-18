@@ -9,7 +9,7 @@ function toLocalInput(iso) {
 <%- include('../partials/head', { title: mode === 'create' ? 'Neues Event' : event.name }) %>
 <nav class="navbar">
   <div class="container">
-    <a class="brand" href="/admin" style="color:inherit;"><img src="/img/pixpool-icon.png?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.2.0' %>" alt="" class="brand-logo" width="28" height="28">PixPool Admin</a>
+    <a class="brand" href="/admin" style="color:inherit;"><img src="/img/pixpool-icon.png?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.3.0' %>" alt="" class="brand-logo" width="28" height="28">PixPool Admin</a>
     <a href="/admin" class="btn btn-secondary btn-sm">Zur Übersicht</a>
   </div>
 </nav>
@@ -44,6 +44,34 @@ function toLocalInput(iso) {
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <button class="btn btn-secondary btn-sm" type="submit">Jetzt sichern</button>
         </form>
+      </div>
+    </div>
+
+    <div class="card mb-0 mt-2 stack">
+      <div class="row-between">
+        <div>
+          <div class="row" style="gap:8px;">
+            <strong>Audio- &amp; Video-Gästebuch</strong>
+            <% if (!event.guestbook || !event.guestbook.enabled) { %>
+              <span class="badge badge-rejected">Deaktiviert</span>
+            <% } else { %>
+              <span class="badge badge-approved">Aktiv</span>
+            <% } %>
+          </div>
+          <p class="text-muted text-sm mt-0" style="word-break:break-all;"><%= guestbookUrl %></p>
+          <div class="row">
+            <button type="button" class="btn btn-secondary btn-sm" id="copy-guestbook-link" data-url="<%= guestbookUrl %>">Gästebuch-Link kopieren</button>
+            <a href="/admin/events/<%= event.id %>/gaestebuch" class="btn btn-primary btn-sm">Nachrichten anhören (<%= guestbookCount %>)</a>
+            <a href="/admin/events/<%= event.id %>/gaestebuch/download-all" class="btn btn-outline btn-sm">Gästebuch als ZIP</a>
+          </div>
+        </div>
+        <div class="stack" style="align-items:center;gap:6px;">
+          <img class="qr-img" src="<%= guestbookQr %>" alt="QR-Code zum Audio- und Video-Gästebuch" style="width:150px;height:150px;">
+          <div class="row" style="justify-content:center;">
+            <a class="btn btn-outline btn-sm" href="<%= guestbookQr %>" download="pixpool-gaestebuch-qr.png">QR-Code speichern</a>
+            <a class="btn btn-primary btn-sm" href="/admin/events/<%= event.id %>/print?target=guestbook" target="_blank" rel="noopener">Gästebuch-QR drucken</a>
+          </div>
+        </div>
       </div>
     </div>
   <% } %>
@@ -111,6 +139,31 @@ function toLocalInput(iso) {
     </div>
 
     <div class="card-flat stack">
+      <strong>Audio- &amp; Video-Gästebuch</strong>
+      <div class="checkbox-row">
+        <input type="checkbox" id="guestbookEnabled" name="guestbookEnabled" <%= (!event.guestbook || event.guestbook.enabled) ? 'checked' : '' %>>
+        <label for="guestbookEnabled" style="font-weight:400;">Separates Audio- &amp; Video-Gästebuch mit eigenem QR-Code aktivieren</label>
+      </div>
+      <div class="field mb-0" style="max-width:300px;">
+        <label for="guestbookOccasion">Anlass für Gästebuch &amp; Ansprache</label>
+        <select id="guestbookOccasion" name="guestbookOccasion">
+          <% guestbookOccasions.forEach(function(occ) { %>
+            <option value="<%= occ.id %>" <%= (event.guestbook && event.guestbook.occasion === occ.id) ? 'selected' : '' %>><%= occ.label %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="checkbox-row">
+        <input type="checkbox" id="guestbookPrompts" name="guestbookPrompts" <%= (canUseGuestbookPrompts && event.guestbook && event.guestbook.enablePrompts) ? 'checked' : '' %> <%= !canUseGuestbookPrompts ? 'disabled' : '' %>>
+        <label for="guestbookPrompts" style="font-weight:400;">Zufällige Aufgaben &amp; Fragen für Audio-/Videobotschaften anbieten (Plus &amp; Premium)</label>
+      </div>
+      <% if (!canUseGuestbookPrompts) { %>
+        <span class="hint mt-0">Im Tarif Lite sind zufällige Gästebuch-Aufgaben deaktiviert (verfügbar ab Paket Plus oder Premium).</span>
+      <% } else { %>
+        <span class="hint mt-0">Nur wenn aktiviert, sehen Gäste optionale Fragen &amp; Aufgaben passend zum Anlass.</span>
+      <% } %>
+    </div>
+
+    <div class="card-flat stack">
       <div class="checkbox-row">
         <input type="checkbox" id="backupEnabled" name="backupEnabled" <%= event.backup && event.backup.enabled ? 'checked' : '' %>>
         <label for="backupEnabled" style="font-weight:400;">Automatisches Backup aktivieren</label>
@@ -161,5 +214,5 @@ function toLocalInput(iso) {
     </div>
   <% } %>
 </div>
-<script src="/js/admin.js?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.2.0' %>"></script>
+<script src="/js/admin.js?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.3.0' %>"></script>
 <%- include('../partials/foot') %>

@@ -6,10 +6,19 @@ import { after, test } from 'node:test';
 import vm from 'node:vm';
 import ejs from 'ejs';
 import { loadConfig } from '../../src/config/env.js';
-import { addMonths, PLANS } from '../../src/config/plans.js';
+import {
+  getDefaultOccasionForTemplate,
+  GUESTBOOK_OCCASIONS,
+  GUESTBOOK_PROMPTS,
+} from '../../src/config/guestbookPrompts.js';
+import { addMonths, PLANS, planSupportsGuestbookPrompts } from '../../src/config/plans.js';
 import { getTemplateLabel, isValidTemplate, TEMPLATES } from '../../src/config/templates.js';
 import { createLogger } from '../../src/infrastructure/logger.js';
-import { classifyFile, verifyMagicBytes } from '../../src/infrastructure/media/fileType.js';
+import {
+  classifyFile,
+  verifyGuestbookMagicBytes,
+  verifyMagicBytes,
+} from '../../src/infrastructure/media/fileType.js';
 import { getMp4MovDurationSeconds } from '../../src/infrastructure/media/videoDuration.js';
 import { DataStore } from '../../src/infrastructure/storage/dataStore.js';
 import { FileSessionStore } from '../../src/infrastructure/storage/fileSessionStore.js';
@@ -21,7 +30,7 @@ import {
 } from '../../src/modules/admin/admin.schemas.js';
 import { AdminAuthService } from '../../src/modules/auth/adminAuth.service.js';
 import { buildNdefUriRecord, getNfcInfo } from '../../src/shared/nfc.js';
-import { eventQrDataUrl, eventUrl } from '../../src/shared/qr.js';
+import { eventQrDataUrl, eventUrl, guestbookQrDataUrl, guestbookUrl } from '../../src/shared/qr.js';
 import { makeGuestFolderName, sanitizeDisplayName } from '../../src/shared/sanitize.js';
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pixpool-unit-'));
@@ -39,7 +48,7 @@ after(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-test('Package metadata, LICENSE, and Unraid template match PixPool 3.2.0 by KhaosRipper', () => {
+test('Package metadata, LICENSE, and Unraid template match PixPool 3.3.0 by KhaosRipper', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(cfg.PROJECT_ROOT, 'package.json'), 'utf8')) as {
     name: string;
     version: string;
@@ -49,10 +58,10 @@ test('Package metadata, LICENSE, and Unraid template match PixPool 3.2.0 by Khao
     fs.readFileSync(path.join(cfg.PROJECT_ROOT, 'package-lock.json'), 'utf8')
   ) as { name: string; version: string };
   assert.equal(pkg.name, 'pixpool');
-  assert.equal(pkg.version, '3.2.0');
+  assert.equal(pkg.version, '3.3.0');
   assert.equal(pkg.author, 'KhaosRipper');
   assert.equal(lock.name, 'pixpool');
-  assert.equal(lock.version, '3.2.0');
+  assert.equal(lock.version, '3.3.0');
 
   const lic = fs.readFileSync(path.join(cfg.PROJECT_ROOT, 'LICENSE'), 'utf8');
   assert.match(lic, /Copyright \(c\) 2026 Andreas \(Malorley\)/);
@@ -170,6 +179,10 @@ test('NDEF URI encoder, QR helper, sanitization, and Zod schemas work as expecte
 
   const qr = await eventQrDataUrl(cfg.BASE_URL, '123', 'abc', 640);
   assert.match(qr, /^data:image\/png;base64,/);
+  const gbUrl = guestbookUrl(cfg.BASE_URL, '123', 'abc');
+  assert.equal(gbUrl, 'https://fotos.example.com/e/123/gaestebuch?pwd=abc');
+  const gbQr = await guestbookQrDataUrl(cfg.BASE_URL, '123', 'abc', 320);
+  assert.match(gbQr, /^data:image\/png;base64,/);
 
   assert.equal(sanitizeDisplayName('  <b>Max</b>\u0000 '), 'bMax/b');
   assert.match(makeGuestFolderName('Max Müller'), /^max-muller-[0-9a-f]{8}$/);
@@ -212,17 +225,21 @@ test('FileSessionStore persists and expires sessions cleanly', async () => {
   store.stop();
 });
 
-test('EJS views compile cleanly for v3.2.0', async () => {
+test('EJS views compile cleanly for v3.3.0', async () => {
   const html = await ejs.renderFile(path.join(cfg.VIEWS_DIR, 'admin', 'event-print.ejs'), {
-    APP_VERSION: '3.2.0',
+    APP_VERSION: '3.3.0',
     event: { id: '123', name: 'Testparty', template: 'botanical-garden', password: 'abc' },
     guestUrl: 'https://fotos.example.com/e/123?pwd=abc',
     qr: 'data:image/png;base64,AA==',
+    guestbookUrl: 'https://fotos.example.com/e/123/gaestebuch?pwd=abc',
+    guestbookQr: 'data:image/png;base64,BB==',
+    printTarget: 'gallery',
   });
-  assert.match(html, /\/css\/print\.css\?v=3\.2\.0/);
-  assert.match(html, /\/js\/print-challenges\.js\?v=3\.2\.0/);
-  assert.match(html, /\/js\/print\.js\?v=3\.2\.0/);
+  assert.match(html, /\/css\/print\.css\?v=3\.3\.0/);
+  assert.match(html, /\/js\/print-challenges\.js\?v=3\.3\.0/);
+  assert.match(html, /\/js\/print\.js\?v=3\.3\.0/);
   assert.match(html, /id="print-occasion"/);
+  assert.match(html, /id="print-target"/);
   void logger;
 });
 
@@ -345,4 +362,51 @@ test('BruteForceGuard locks after 5 failures with exponential backoff and resets
   // Successful login clears keys
   guard.recordSuccess(keys);
   assert.equal(guard.check(keys, t1 + 5000).blocked, false);
+});
+
+test('Guestbook magic bytes, plan gates, and occasion prompts validate cleanly', async () => {
+  assert.equal(planSupportsGuestbookPrompts('lite'), false);
+  assert.equal(planSupportsGuestbookPrompts('plus'), true);
+  assert.equal(planSupportsGuestbookPrompts('premium'), true);
+  assert.equal(PLANS.lite.guestbookPrompts, false);
+  assert.equal(PLANS.plus.guestbookPrompts, true);
+  assert.equal(getDefaultOccasionForTemplate('elegant-wedding'), 'hochzeit');
+  assert.equal(getDefaultOccasionForTemplate('corporate-event'), 'firmenevent');
+
+  for (const occ of GUESTBOOK_OCCASIONS) {
+    const set = GUESTBOOK_PROMPTS[occ];
+    assert.ok(set.headline.length > 0 && set.subtitle.length > 0);
+    assert.ok(set.prompts.length >= 20, `${occ} has fewer than 20 guestbook prompts`);
+    assert.equal(new Set(set.prompts).size, set.prompts.length);
+  }
+
+  const dir = fs.mkdtempSync(path.join(tmpDir, 'gb-magic-'));
+  const webmPath = path.join(dir, 'voice.webm');
+  const wavPath = path.join(dir, 'voice.wav');
+  const fakePath = path.join(dir, 'fake.webm');
+
+  fs.writeFileSync(
+    webmPath,
+    Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01, 0x42, 0xf7, 0x81])
+  );
+  fs.writeFileSync(wavPath, Buffer.from('RIFF\x24\x00\x00\x00WAVEfmt ', 'latin1'));
+  fs.writeFileSync(fakePath, Buffer.from('not-audio-or-video-at-all'));
+
+  assert.deepEqual(await verifyGuestbookMagicBytes(webmPath, 'audio'), {
+    ok: true,
+    ext: '.webm',
+    mimeType: 'audio/webm',
+  });
+  assert.deepEqual(await verifyGuestbookMagicBytes(webmPath, 'video'), {
+    ok: true,
+    ext: '.webm',
+    mimeType: 'video/webm',
+  });
+  assert.deepEqual(await verifyGuestbookMagicBytes(wavPath, 'audio'), {
+    ok: true,
+    ext: '.wav',
+    mimeType: 'audio/wav',
+  });
+  assert.equal((await verifyGuestbookMagicBytes(wavPath, 'video')).ok, false);
+  assert.equal((await verifyGuestbookMagicBytes(fakePath, 'audio')).ok, false);
 });

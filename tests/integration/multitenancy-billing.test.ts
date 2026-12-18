@@ -972,3 +972,179 @@ test('Customer password reset prevents enumeration, enforces cooldown & brute-fo
     fs.rmSync(rstDir, { recursive: true, force: true });
   }
 });
+
+test('Audio & video guestbook provides separate QR access, media upload, admin playback/ZIP, and plan-gated prompts', async () => {
+  const { CustomerAuthService: CAuth } =
+    await import('../../src/modules/auth/customerAuth.service.js');
+  const custAuth = new CAuth(dataStore);
+
+  // 1. Lite-Kunde darf Gästebuch nutzen, aber keine Aufgaben aktivieren
+  const liteTok = custAuth.generateSetupToken();
+  const liteUser = await dataStore.createUser({
+    email: 'gb-lite@example.com',
+    stripeSessionId: 'cs_gb_lite',
+    setupTokenHash: liteTok.tokenHash,
+    setupTokenExpiresAt: liteTok.expiresAt,
+    plan: 'lite',
+    expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+  });
+  await custAuth.completeAccountSetup(liteTok.rawToken, 'LitePass123!');
+  const liteEvent = await dataStore.createEvent({
+    ownerId: liteUser.id,
+    name: 'Lite Feier',
+    template: 'fun-birthday',
+    password: 'lite-pwd',
+  });
+
+  const liteAgent = request.agent(appCtx.app);
+  const liteLogin = await liteAgent.get('/admin/login').expect(200);
+  await liteAgent
+    .post('/admin/login')
+    .type('form')
+    .send({
+      _csrf: extractCsrf(liteLogin.text),
+      email: 'gb-lite@example.com',
+      password: 'LitePass123!',
+    })
+    .expect(302);
+
+  const liteEditPage = await liteAgent.get(`/admin/events/${liteEvent.id}`).expect(200);
+  assert.match(liteEditPage.text, /Audio- &amp; Video-Gästebuch/);
+  assert.match(liteEditPage.text, /target=guestbook/);
+
+  // Versuch, guestbookPrompts als Lite-Kunde per POST einzuschmuggeln -> serverseitig abgelehnt (false)
+  await liteAgent
+    .post(`/admin/events/${liteEvent.id}`)
+    .type('form')
+    .send({
+      _csrf: extractCsrf(liteEditPage.text),
+      name: 'Lite Feier',
+      template: 'fun-birthday',
+      password: 'lite-pwd',
+      guestbookEnabled: 'on',
+      guestbookOccasion: 'geburtstag',
+      guestbookPrompts: 'on',
+    })
+    .expect(302);
+
+  const liteReloaded = await dataStore.getEvent(liteEvent.id);
+  assert.equal(liteReloaded?.guestbook.enabled, true);
+  assert.equal(liteReloaded?.guestbook.enablePrompts, false);
+
+  // 2. Plus-Kunde darf Gästebuch-Aufgaben explizit aktivieren
+  const plusTok = custAuth.generateSetupToken();
+  const plusUser = await dataStore.createUser({
+    email: 'gb-plus@example.com',
+    stripeSessionId: 'cs_gb_plus',
+    setupTokenHash: plusTok.tokenHash,
+    setupTokenExpiresAt: plusTok.expiresAt,
+    plan: 'plus',
+    expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+  });
+  await custAuth.completeAccountSetup(plusTok.rawToken, 'PlusPass123!');
+  const plusEvent = await dataStore.createEvent({
+    ownerId: plusUser.id,
+    name: 'Hochzeit Anna & Ben',
+    template: 'elegant-wedding',
+    password: 'wedding-pwd',
+  });
+
+  const plusAgent = request.agent(appCtx.app);
+  const plusLogin = await plusAgent.get('/admin/login').expect(200);
+  await plusAgent
+    .post('/admin/login')
+    .type('form')
+    .send({
+      _csrf: extractCsrf(plusLogin.text),
+      email: 'gb-plus@example.com',
+      password: 'PlusPass123!',
+    })
+    .expect(302);
+
+  const plusEdit = await plusAgent.get(`/admin/events/${plusEvent.id}`).expect(200);
+  await plusAgent
+    .post(`/admin/events/${plusEvent.id}`)
+    .type('form')
+    .send({
+      _csrf: extractCsrf(plusEdit.text),
+      name: 'Hochzeit Anna & Ben',
+      template: 'elegant-wedding',
+      password: 'wedding-pwd',
+      guestbookEnabled: 'on',
+      guestbookOccasion: 'hochzeit',
+      guestbookPrompts: 'on',
+    })
+    .expect(302);
+
+  const plusReloaded = await dataStore.getEvent(plusEvent.id);
+  assert.equal(plusReloaded?.guestbook.enablePrompts, true);
+  assert.equal(plusReloaded?.guestbook.occasion, 'hochzeit');
+
+  // Druckansicht enthält Ziel-Umschalter Foto-Galerie / Audio- & Video-Gästebuch
+  const printPage = await plusAgent
+    .get(`/admin/events/${plusEvent.id}/print?target=guestbook`)
+    .expect(200);
+  assert.match(printPage.text, /id="print-target"/);
+  assert.match(printPage.text, /\/e\/.*\/gaestebuch\?pwd=wedding-pwd/);
+
+  // 3. Gast scannt separaten Gästebuch-QR-Code (?pwd=...) -> Permissions-Policy + Aufgaben sichtbar
+  const guestAgent = request.agent(appCtx.app);
+  const autoLoginRes = await guestAgent
+    .get(`/e/${plusEvent.id}/gaestebuch?pwd=wedding-pwd`)
+    .expect(302);
+  assert.equal(autoLoginRes.headers.location, `/e/${plusEvent.id}/gaestebuch`);
+
+  const gbPage = await guestAgent.get(`/e/${plusEvent.id}/gaestebuch`).expect(200);
+  assert.match(gbPage.headers['permissions-policy'] ?? '', /camera=\(self\), microphone=\(self\)/);
+  assert.match(gbPage.text, /Hochzeits-Audio- &amp; Videogästebuch/);
+  assert.match(gbPage.text, /data-prompts-enabled="true"/);
+
+  const guestCsrf = extractCsrf(gbPage.text);
+
+  // Spoof-Upload wird über Magic Bytes abgelehnt
+  await guestAgent
+    .post(`/e/${plusEvent.id}/gaestebuch/upload`)
+    .set('X-CSRF-Token', guestCsrf)
+    .field('guestName', 'Tante Erna')
+    .field('mediaType', 'audio')
+    .attach('recording', Buffer.from('not-a-real-webm-audio'), 'fake.webm')
+    .expect(400);
+
+  // Gültiger WebM-Audio-Upload mit ausgewählter Aufgabe
+  const validWebm = Buffer.from([
+    0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01, 0x42, 0xf7, 0x81, 0x00, 0x01,
+  ]);
+  const uploadRes = await guestAgent
+    .post(`/e/${plusEvent.id}/gaestebuch/upload`)
+    .set('X-CSRF-Token', guestCsrf)
+    .field('guestName', 'Tante Erna')
+    .field('mediaType', 'audio')
+    .field('durationSeconds', '14.5')
+    .field('promptText', 'Was wünschst du dem Brautpaar für die nächsten 10 gemeinsamen Jahre?')
+    .attach('recording', validWebm, 'botschaft.webm')
+    .expect(200);
+  assert.equal(uploadRes.body.ok, true);
+  const entryId = String(uploadRes.body.id);
+
+  // 4. Admin sieht Eintrag im Gästebuch, kann Datei streamen, als ZIP laden und löschen
+  const adminGb = await plusAgent.get(`/admin/events/${plusEvent.id}/gaestebuch`).expect(200);
+  assert.match(adminGb.text, /Tante Erna/);
+  assert.match(adminGb.text, /Sprachnachricht/);
+  assert.match(adminGb.text, /Was wünschst du dem Brautpaar/);
+
+  await plusAgent.get(`/admin/events/${plusEvent.id}/gaestebuch/${entryId}/media`).expect(200);
+
+  const zipRes = await plusAgent
+    .get(`/admin/events/${plusEvent.id}/gaestebuch/download-all`)
+    .expect(200);
+  assert.match(zipRes.headers['content-type'] ?? '', /application\/zip/);
+
+  await plusAgent
+    .post(`/admin/events/${plusEvent.id}/gaestebuch/${entryId}/delete`)
+    .type('form')
+    .send({ _csrf: extractCsrf(adminGb.text) })
+    .expect(302);
+
+  const remaining = await dataStore.getGuestbookEntries(plusEvent.id);
+  assert.equal(remaining.length, 0);
+});

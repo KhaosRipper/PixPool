@@ -3,7 +3,12 @@ import path from 'node:path';
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { UPLOAD_LIMITS_BOUNDS, type AppConfig } from '../../config/env.js';
-import { PLANS } from '../../config/plans.js';
+import {
+  getDefaultOccasionForTemplate,
+  GUESTBOOK_OCCASIONS,
+  GUESTBOOK_PROMPTS,
+} from '../../config/guestbookPrompts.js';
+import { planSupportsGuestbookPrompts, PLANS } from '../../config/plans.js';
 import { getTemplateLabel, TEMPLATES } from '../../config/templates.js';
 import type { EventConfig } from '../../domain/types.js';
 import { streamZip } from '../../infrastructure/media/zipStream.js';
@@ -67,7 +72,22 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
 
   router.param('id', validateUuidParam);
   router.param('photoId', validateUuidParam);
+  router.param('entryId', validateUuidParam);
   router.param('guestFolder', validateGuestFolderParam);
+
+  const guestbookOccasions = GUESTBOOK_OCCASIONS.map((id) => ({
+    id,
+    label: GUESTBOOK_PROMPTS[id].label,
+  }));
+
+  async function canUseGuestbookPrompts(req: Request, ownerId?: string): Promise<boolean> {
+    const role = getSessionRole(req);
+    if (role === 'superadmin') return true;
+    const targetOwnerId = ownerId ?? req.session.userId;
+    if (!targetOwnerId) return false;
+    const user = await dataStore.getUserById(targetOwnerId);
+    return planSupportsGuestbookPrompts(user?.plan);
+  }
 
   async function loadAuthorizedEvent(req: Request): Promise<EventConfig> {
     const id = String(req.params.id ?? '');
@@ -378,25 +398,38 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
 
   router.get('/events/new', async (req, res) => {
     await assertCustomerCanCreateEvent(req);
+    const defaultTpl = TEMPLATES[0]?.id ?? 'elegant-wedding';
+    const canPrompts = await canUseGuestbookPrompts(req);
     res.render('admin/event-form', {
       mode: 'create',
       event: {
         name: '',
-        template: TEMPLATES[0]?.id ?? 'elegant-wedding',
+        template: defaultTpl,
         password: crypto.randomBytes(4).toString('hex'),
         uploadWindow: { start: '', end: '' },
         visibilityWindow: { start: '', end: '' },
         showUploaderNames: false,
         autoApprove: false,
+        guestbook: {
+          enabled: true,
+          occasion: getDefaultOccasionForTemplate(defaultTpl),
+          enablePrompts: false,
+        },
         backup: { enabled: false, intervalHours: 24 },
       },
       templates: TEMPLATES,
+      guestbookOccasions,
+      canUseGuestbookPrompts: canPrompts,
     });
   });
 
   router.post('/events', verifyCsrfToken, async (req, res) => {
     const ownerId = await assertCustomerCanCreateEvent(req);
     const formInput = parseEventForm((req.body ?? {}) as Record<string, unknown>);
+    const canPrompts = await canUseGuestbookPrompts(req, ownerId);
+    if (!canPrompts && formInput.guestbook) {
+      formInput.guestbook.enablePrompts = false;
+    }
     const event = await adminService.createEvent({
       ...formInput,
       ...(ownerId ? { ownerId } : {}),
@@ -406,11 +439,16 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
 
   router.get('/events/:id', async (req, res) => {
     const event = await loadAuthorizedEvent(req);
-    const payload = await adminService.getEventEditPayload(event);
+    const [payload, canPrompts] = await Promise.all([
+      adminService.getEventEditPayload(event),
+      canUseGuestbookPrompts(req, event.ownerId),
+    ]);
     res.render('admin/event-form', {
       mode: 'edit',
       event,
       templates: TEMPLATES,
+      guestbookOccasions,
+      canUseGuestbookPrompts: canPrompts,
       ...payload,
     });
   });
@@ -418,9 +456,11 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
   router.get('/events/:id/print', async (req, res) => {
     const event = await loadAuthorizedEvent(req);
     const payload = await adminService.getEventPrintPayload(event);
+    const printTarget = req.query.target === 'guestbook' ? 'guestbook' : 'gallery';
     res.render('admin/event-print', {
       event,
       template: event.template,
+      printTarget,
       ...payload,
     });
   });
@@ -437,6 +477,10 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
   router.post('/events/:id', verifyCsrfToken, async (req, res) => {
     const existing = await loadAuthorizedEvent(req);
     const parsed = parseEventForm((req.body ?? {}) as Record<string, unknown>);
+    const canPrompts = await canUseGuestbookPrompts(req, existing.ownerId);
+    if (!canPrompts && parsed.guestbook) {
+      parsed.guestbook.enablePrompts = false;
+    }
 
     // Bei abgelaufenem Kundenkonto während der Kulanzfrist bleibt das Upload-Fenster gesperrt
     if (getSessionRole(req) === 'customer' && req.session.userId) {
@@ -448,6 +492,9 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
 
     const event = await adminService.updateEvent(existing.id, {
       ...parsed,
+      guestbook: parsed.guestbook
+        ? { ...existing.guestbook, ...parsed.guestbook }
+        : existing.guestbook,
       ...(existing.ownerId ? { ownerId: existing.ownerId } : {}),
     });
     res.redirect(`/admin/events/${event.id}`);
@@ -539,6 +586,39 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
       return;
     }
     await streamZip(res, `${payload.guestName.replace(/[^a-z0-9]+/gi, '_')}.zip`, payload.files);
+  });
+
+  router.get('/events/:id/gaestebuch', async (req, res) => {
+    const event = await loadAuthorizedEvent(req);
+    const entries = await dataStore.getGuestbookEntries(event.id);
+    res.render('admin/guestbook', {
+      event,
+      entries,
+      occasionLabel: GUESTBOOK_PROMPTS[event.guestbook.occasion].label,
+    });
+  });
+
+  router.get('/events/:id/gaestebuch/download-all', limiters.zipLimiter, async (req, res) => {
+    const event = await loadAuthorizedEvent(req);
+    const files = await adminService.buildGuestbookZipEntries(event.id);
+    await streamZip(res, `${event.name.replace(/[^a-z0-9]+/gi, '_')}_gaestebuch.zip`, files);
+  });
+
+  router.get('/events/:id/gaestebuch/:entryId/media', async (req, res) => {
+    const event = await loadAuthorizedEvent(req);
+    const entry = await dataStore.getGuestbookEntry(event.id, String(req.params.entryId ?? ''));
+    if (!entry) {
+      res.status(404).end();
+      return;
+    }
+    res.setHeader('Content-Type', entry.mimeType);
+    res.sendFile(path.join(dataStore.paths(event.id).guestbookDir, entry.storedFilename));
+  });
+
+  router.post('/events/:id/gaestebuch/:entryId/delete', verifyCsrfToken, async (req, res) => {
+    const event = await loadAuthorizedEvent(req);
+    await dataStore.deleteGuestbookEntry(event.id, String(req.params.entryId ?? ''));
+    res.redirect(`/admin/events/${event.id}/gaestebuch`);
   });
 
   return router;

@@ -1,6 +1,10 @@
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import { UPLOAD_LIMITS_BOUNDS } from '../../config/env.js';
+import {
+  getDefaultOccasionForTemplate,
+  isValidGuestbookOccasion,
+} from '../../config/guestbookPrompts.js';
 import { isValidTemplate, TEMPLATES } from '../../config/templates.js';
 import type { CreateEventInput } from '../../domain/types.js';
 import { stripControlChars } from '../../shared/sanitize.js';
@@ -88,6 +92,13 @@ export function parseEventForm(body: Record<string, unknown>): CreateEventInput 
     showUploaderNames: body.showUploaderNames === 'on',
     autoApprove: body.autoApprove === 'on',
     archived: body.archived === 'on',
+    guestbook: {
+      enabled: body.guestbookEnabled === 'on',
+      occasion: isValidGuestbookOccasion(body.guestbookOccasion)
+        ? body.guestbookOccasion
+        : getDefaultOccasionForTemplate(template),
+      enablePrompts: body.guestbookPrompts === 'on',
+    },
     backup: {
       enabled: body.backupEnabled === 'on',
       intervalHours: Math.max(

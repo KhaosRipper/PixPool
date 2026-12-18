@@ -1,5 +1,5 @@
 <%- include('../partials/head', { title: 'Druckansicht – ' + event.name, template: event.template }) %>
-<% const _v = typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.2.0'; %>
+<% const _v = typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.3.0'; %>
 <link rel="stylesheet" href="/css/print.css?v=<%= _v %>">
 
 <div class="print-controls">
@@ -12,7 +12,14 @@
       <button type="button" class="btn btn-primary btn-sm" id="print-now">Drucken / Als PDF speichern</button>
     </div>
     <div class="row mt-2 print-options">
-      <div class="field mb-0" style="min-width:260px;">
+      <div class="field mb-0" style="min-width:210px;">
+        <label for="print-target">QR-Code Ziel</label>
+        <select id="print-target">
+          <option value="gallery" <%= (typeof printTarget === 'undefined' || printTarget !== 'guestbook') ? 'selected' : '' %>>Foto-Galerie</option>
+          <option value="guestbook" <%= (typeof printTarget !== 'undefined' && printTarget === 'guestbook') ? 'selected' : '' %>>Audio- &amp; Video-Gästebuch</option>
+        </select>
+      </div>
+      <div class="field mb-0" style="min-width:250px;">
         <label for="print-format">Format (auf DIN A4)</label>
         <select id="print-format">
           <option value="a4">DIN A4 Poster (1× pro Seite)</option>
@@ -66,6 +73,8 @@
     data-guest-url="<%= guestUrl %>"
     data-password="<%= event.password %>"
     data-qr="<%= qr %>"
+    data-guestbook-url="<%= typeof guestbookUrl !== 'undefined' ? guestbookUrl : '' %>"
+    data-guestbook-qr="<%= typeof guestbookQr !== 'undefined' ? guestbookQr : '' %>"
     data-template="<%= event.template %>"
   ></div>
 </div>

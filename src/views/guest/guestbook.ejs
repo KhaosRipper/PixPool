@@ -1,0 +1,88 @@
+<%- include('../partials/head', { title: 'Audio- & Video-Gästebuch – ' + event.name, template: event.template, csrfToken: csrfToken }) %>
+<% const _v = typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.3.0'; %>
+<div
+  class="container stack"
+  id="gb-app"
+  style="max-width:680px;padding:24px 20px 48px;"
+  data-event-id="<%= event.id %>"
+  data-csrf="<%= csrfToken %>"
+  data-max-mb="<%= maxVideoMb %>"
+  data-prompts-enabled="<%= promptsEnabled ? 'true' : 'false' %>"
+  data-prompts="<%= JSON.stringify(prompts) %>"
+>
+  <div class="row-between">
+    <a href="/e/<%= event.id %>" class="btn btn-secondary btn-sm">&larr; Zum Event</a>
+    <span class="badge badge-approved"><%= occasionLabel %></span>
+  </div>
+
+  <div class="text-center">
+    <h1 class="mb-0"><%= headline %></h1>
+    <p class="text-muted mt-1 mb-0"><%= subtitle %></p>
+  </div>
+
+  <% if (!open) { %>
+    <div class="alert alert-error">Das Aufnahme-Zeitfenster für dieses Event ist derzeit geschlossen.</div>
+  <% } else { %>
+    <div class="card gb-recorder stack">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field mb-0">
+        <label for="gb-guest-name">Dein Name</label>
+        <input type="text" id="gb-guest-name" maxlength="80" value="<%= guestName %>" placeholder="Vor- und Nachname" required>
+      </div>
+
+      <div>
+        <span class="text-sm text-muted" style="display:block;margin-bottom:6px;font-weight:600;">Was möchtest du aufnehmen?</span>
+        <div class="gb-mode-tabs" role="group" aria-label="Aufnahme-Modus">
+          <button type="button" class="btn btn-primary" id="gb-mode-audio" data-mode="audio">Sprachnachricht</button>
+          <button type="button" class="btn btn-secondary" id="gb-mode-video" data-mode="video">Videobotschaft</button>
+        </div>
+      </div>
+
+      <% if (promptsEnabled && prompts.length > 0) { %>
+        <div class="card-flat gb-prompt-box stack" id="gb-prompt-box">
+          <div class="row-between">
+            <span class="text-sm"><strong>Optionale Frage / Aufgabe</strong></span>
+            <label class="checkbox-row text-sm">
+              <input type="checkbox" id="gb-use-prompt" checked> Aufgabe verwenden
+            </label>
+          </div>
+          <p class="gb-prompt-text mb-0" id="gb-prompt-text"></p>
+          <div class="row">
+            <button type="button" class="btn btn-outline btn-sm" id="gb-next-prompt">Andere Aufgabe würfeln</button>
+          </div>
+        </div>
+      <% } %>
+
+      <div class="gb-stage" id="gb-stage">
+        <video class="gb-video-preview" id="gb-live-video" autoplay muted playsinline hidden></video>
+        <div class="gb-audio-visual" id="gb-audio-visual">
+          <span class="gb-rec-dot" id="gb-rec-dot" hidden></span>
+          <span class="gb-timer" id="gb-timer">00:00 / 03:00</span>
+        </div>
+        <audio class="gb-media-player" id="gb-preview-audio" controls hidden></audio>
+        <video class="gb-media-player" id="gb-preview-video" controls playsinline hidden></video>
+      </div>
+
+      <div class="alert mb-0" id="gb-status" aria-live="polite" hidden></div>
+
+      <div class="row" id="gb-controls">
+        <button type="button" class="btn btn-primary btn-lg" id="gb-record-btn">Aufnahme starten</button>
+        <button type="button" class="btn btn-danger btn-lg" id="gb-stop-btn" hidden>Aufnahme stoppen</button>
+        <button type="button" class="btn btn-primary btn-lg" id="gb-send-btn" hidden>Botschaft absenden</button>
+        <button type="button" class="btn btn-secondary" id="gb-retake-btn" hidden>Neu aufnehmen</button>
+      </div>
+
+      <details class="text-sm">
+        <summary class="text-muted" style="cursor:pointer;">Alternativ vorhandene Audio- oder Videodatei hochladen</summary>
+        <div class="mt-2 stack">
+          <input type="file" id="gb-file-input" accept="audio/*,video/*">
+          <span class="hint mt-0">Falls dein Browser keinen direkten Mikrofon-/Kamerazugriff erlaubt (max. <%= maxVideoMb %> MB).</span>
+        </div>
+      </details>
+    </div>
+  <% } %>
+
+  <%- include('../partials/guest-privacy-notice') %>
+</div>
+<script src="/js/guestbook.js?v=<%= _v %>"></script>
+<%- include('../partials/foot') %>

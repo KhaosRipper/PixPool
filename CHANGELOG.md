@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.0 - 2026-12-18
+
+- **Audio- & Video-Gästebuch im Browser**: Gäste hinterlassen ohne App Sprachnachrichten oder Videobotschaften in einem separaten Bereich (`/e/:id/gaestebuch`) inkl. `MediaRecorder`-Vorschau, Timer und Datei-Upload-Fallback (`Permissions-Policy: camera=(self), microphone=(self)`).
+- **Separater QR-Code & Druckansicht**: Eigenständiger Gästebuch-QR-Code im Adminbereich und in `event-print` (`QR-Code Ziel: Foto-Galerie / Audio- & Video-Gästebuch`), inklusive passender Ansprache für **Hochzeit**, **Geburtstag & Party**, **Firmenevent & Gala** und **Feier / Allgemein**.
+- **Optionale Gästebuch-Aufgaben ab Plus & Premium**: Explizit pro Event aktivierbare Zufalls-Aufgaben und Fragen (24 pro Anlass) für Sprach- und Videobotschaften – serverseitig geprüft über `planSupportsGuestbookPrompts` (Lite gesperrt, ab Plus/Premium wählbar).
+- **Admin-Gästebuch-Verwaltung**: Eigene Übersicht unter `/admin/events/:id/gaestebuch` mit Audio-/Video-Player, Einzel- und ZIP-Gesamtdownload sowie Löschfunktion.
+
 ## 3.2.0 - 2026-12-18
 
 - **Foto-Challenges in der Druckansicht**: Neues Format *Foto-Challenges als Visitenkarten 85×55 mm (8× pro DIN A4)* mit 4 Anlässen (**Hochzeit**, **Geburtstag & Party**, **Firmenevent & Gala**, **Feier / Allgemein**) und je **32 unterschiedlichen Foto-Aufgaben** (insgesamt 128 Challenges), wählbarer Kartenanzahl (8–32 / 1–4 DIN-A4-Seiten), „Neu mischen“-Funktion und passender Vorauswahl nach Event-Design.

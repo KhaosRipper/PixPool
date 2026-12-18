@@ -1,5 +1,6 @@
 (function () {
   const sheetsContainer = document.getElementById('print-sheets');
+  const targetSelect = document.getElementById('print-target');
   const formatSelect = document.getElementById('print-format');
   const subtitleField = document.getElementById('print-subtitle-field');
   const subtitleInput = document.getElementById('print-subtitle');
@@ -16,11 +17,38 @@
   if (!sheetsContainer || !formatSelect) return;
 
   const eventName = sheetsContainer.dataset.eventName || 'PixPool Event';
-  const guestUrl = sheetsContainer.dataset.guestUrl || '';
+  const galleryUrl = sheetsContainer.dataset.guestUrl || '';
   const password = sheetsContainer.dataset.password || '';
-  const qrSrc = sheetsContainer.dataset.qr || '';
+  const galleryQrSrc = sheetsContainer.dataset.qr || '';
+  const gbUrl = sheetsContainer.dataset.guestbookUrl || galleryUrl;
+  const gbQrSrc = sheetsContainer.dataset.guestbookQr || galleryQrSrc;
   const eventTemplate = sheetsContainer.dataset.template || '';
   const challengeSets = window.PIXPOOL_CHALLENGES || {};
+
+  const DEFAULT_SUBTITLE_GALLERY = 'Scanne den QR-Code und teile deine Fotos & Videos mit uns!';
+  const DEFAULT_SUBTITLE_GUESTBOOK =
+    'Scanne den QR-Code und hinterlasse eine persönliche Sprach- oder Videobotschaft!';
+  let subtitleEditedByUser = false;
+
+  const urlTargetParam = new URLSearchParams(window.location.search).get('target');
+  if (targetSelect && urlTargetParam === 'guestbook') {
+    targetSelect.value = 'guestbook';
+  }
+  if (subtitleInput && targetSelect?.value === 'guestbook') {
+    subtitleInput.value = DEFAULT_SUBTITLE_GUESTBOOK;
+  }
+
+  function isGuestbookTarget() {
+    return targetSelect?.value === 'guestbook';
+  }
+
+  function activeUrl() {
+    return isGuestbookTarget() ? gbUrl : galleryUrl;
+  }
+
+  function activeQrSrc() {
+    return isGuestbookTarget() ? gbQrSrc : galleryQrSrc;
+  }
 
   const FORMAT_COUNTS = {
     a4: 1,
@@ -71,11 +99,12 @@
   }
 
   function displayUrlText() {
+    const raw = activeUrl();
     try {
-      const parsed = new URL(guestUrl);
-      return showPass.checked ? `${parsed.origin}${parsed.pathname}` : guestUrl;
+      const parsed = new URL(raw);
+      return showPass.checked ? `${parsed.origin}${parsed.pathname}` : raw;
     } catch (_e) {
-      return guestUrl;
+      return raw;
     }
   }
 
@@ -89,8 +118,10 @@
   function buildQrBox() {
     const wrap = el('div', 'print-qr-wrap');
     const img = document.createElement('img');
-    img.src = qrSrc;
-    img.alt = `QR-Code für ${eventName}`;
+    img.src = activeQrSrc();
+    img.alt = isGuestbookTarget()
+      ? `Gästebuch-QR-Code für ${eventName}`
+      : `QR-Code für ${eventName}`;
     wrap.appendChild(img);
     return wrap;
   }
@@ -106,17 +137,17 @@
       pLine.appendChild(el('strong', '', password));
       meta.appendChild(pLine);
     }
-    if (showUrl.checked && guestUrl) {
+    if (showUrl.checked && activeUrl()) {
       meta.appendChild(el('div', '', displayUrlText()));
     }
     return meta;
   }
 
   function buildTextNodes() {
-    const nodes = [
-      el('div', 'print-badge', 'PixPool · Foto-Upload'),
-      el('h2', 'print-title', eventName),
-    ];
+    const badgeLabel = isGuestbookTarget()
+      ? 'PixPool · Audio- & Videogästebuch'
+      : 'PixPool · Foto-Upload';
+    const nodes = [el('div', 'print-badge', badgeLabel), el('h2', 'print-title', eventName)];
     const sub = subtitleInput ? subtitleInput.value.trim() : '';
     if (sub) nodes.push(el('p', 'print-subtitle', sub));
     return nodes;
@@ -216,6 +247,15 @@
     sheetsContainer.appendChild(sheet);
   }
 
+  targetSelect?.addEventListener('change', () => {
+    if (subtitleInput && !subtitleEditedByUser) {
+      subtitleInput.value = isGuestbookTarget()
+        ? DEFAULT_SUBTITLE_GUESTBOOK
+        : DEFAULT_SUBTITLE_GALLERY;
+    }
+    render();
+  });
+
   [
     formatSelect,
     occasionSelect,
@@ -227,7 +267,10 @@
   ].forEach((ctrl) => {
     ctrl?.addEventListener('change', render);
   });
-  subtitleInput?.addEventListener('input', render);
+  subtitleInput?.addEventListener('input', () => {
+    subtitleEditedByUser = true;
+    render();
+  });
   shuffleBtn?.addEventListener('click', () => {
     const occasion = occasionSelect?.value || 'allgemein';
     shuffleOrder(occasion);

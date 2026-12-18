@@ -9,6 +9,7 @@ export interface PlanDefinition {
   durationMonths: number;
   maxPhotos: number | null;
   maxVideoMinutes: number;
+  guestbookPrompts: boolean;
   popular?: boolean;
 }
 
@@ -20,6 +21,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     durationMonths: 6,
     maxPhotos: 1500,
     maxVideoMinutes: 30,
+    guestbookPrompts: false,
   },
   plus: {
     id: 'plus',
@@ -28,6 +30,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     durationMonths: 12,
     maxPhotos: 5000,
     maxVideoMinutes: 300,
+    guestbookPrompts: true,
     popular: true,
   },
   premium: {
@@ -37,8 +40,13 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     durationMonths: 24,
     maxPhotos: null,
     maxVideoMinutes: 720,
+    guestbookPrompts: true,
   },
 };
+
+export function planSupportsGuestbookPrompts(planId?: PlanId): boolean {
+  return planId ? PLANS[planId].guestbookPrompts : false;
+}
 
 export function isValidPlanId(value: unknown): value is PlanId {
   return typeof value === 'string' && (PLAN_IDS as readonly string[]).includes(value);

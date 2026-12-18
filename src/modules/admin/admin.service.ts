@@ -5,7 +5,7 @@ import { uniqueArchiveNames, type ZipEntry } from '../../infrastructure/media/zi
 import type { BackupScheduler } from '../../infrastructure/scheduler.js';
 import type { DataStore } from '../../infrastructure/storage/dataStore.js';
 import { buildNdefUriRecord, getNfcInfo, type NfcTagInfo } from '../../shared/nfc.js';
-import { eventQrDataUrl, eventUrl } from '../../shared/qr.js';
+import { eventQrDataUrl, eventUrl, guestbookQrDataUrl, guestbookUrl } from '../../shared/qr.js';
 
 export interface GuestPhotoGroup {
   guestName: string;
@@ -38,20 +38,40 @@ export class AdminService {
     stats: EventStats;
     guestUrl: string;
     qr: string;
+    guestbookUrl: string;
+    guestbookQr: string;
+    guestbookCount: number;
     nfcInfo: NfcTagInfo;
   }> {
     const guestUrl = eventUrl(this.cfg.BASE_URL, event.id, event.password);
-    const [stats, qr] = await Promise.all([
+    const gbUrl = guestbookUrl(this.cfg.BASE_URL, event.id, event.password);
+    const [stats, qr, gbQr, gbEntries] = await Promise.all([
       this.dataStore.getEventStats(event.id),
       eventQrDataUrl(this.cfg.BASE_URL, event.id, event.password),
+      guestbookQrDataUrl(this.cfg.BASE_URL, event.id, event.password),
+      this.dataStore.getGuestbookEntries(event.id),
     ]);
-    return { stats, guestUrl, qr, nfcInfo: getNfcInfo(guestUrl) };
+    return {
+      stats,
+      guestUrl,
+      qr,
+      guestbookUrl: gbUrl,
+      guestbookQr: gbQr,
+      guestbookCount: gbEntries.length,
+      nfcInfo: getNfcInfo(guestUrl),
+    };
   }
 
-  async getEventPrintPayload(event: EventConfig): Promise<{ guestUrl: string; qr: string }> {
+  async getEventPrintPayload(
+    event: EventConfig
+  ): Promise<{ guestUrl: string; qr: string; guestbookUrl: string; guestbookQr: string }> {
     const guestUrl = eventUrl(this.cfg.BASE_URL, event.id, event.password);
-    const qr = await eventQrDataUrl(this.cfg.BASE_URL, event.id, event.password, 640);
-    return { guestUrl, qr };
+    const gbUrl = guestbookUrl(this.cfg.BASE_URL, event.id, event.password);
+    const [qr, gbQr] = await Promise.all([
+      eventQrDataUrl(this.cfg.BASE_URL, event.id, event.password, 640),
+      guestbookQrDataUrl(this.cfg.BASE_URL, event.id, event.password, 640),
+    ]);
+    return { guestUrl, qr, guestbookUrl: gbUrl, guestbookQr: gbQr };
   }
 
   getEventNdefBuffer(event: EventConfig): Buffer {
@@ -104,6 +124,27 @@ export class AdminService {
       filePath: path.join(paths.originalDir(photo.guestFolder), photo.storedFilename),
       arcName: `${photo.guestName}/${arcName}`,
     }));
+  }
+
+  async buildGuestbookZipEntries(eventId: string): Promise<ZipEntry[]> {
+    const entries = await this.dataStore.getGuestbookEntries(eventId);
+    const paths = this.dataStore.paths(eventId);
+    const used = new Set<string>();
+    return entries.map((entry, idx) => {
+      const safeGuest = entry.guestName.replace(/[^a-z0-9äöüß_-]+/gi, '_') || 'gast';
+      const ext = path.extname(entry.storedFilename) || '.webm';
+      let arcName = `${String(idx + 1).padStart(2, '0')}_${safeGuest}_${entry.type}${ext}`;
+      let suffix = 2;
+      while (used.has(arcName)) {
+        arcName = `${String(idx + 1).padStart(2, '0')}_${safeGuest}_${entry.type}_${suffix}${ext}`;
+        suffix += 1;
+      }
+      used.add(arcName);
+      return {
+        filePath: path.join(paths.guestbookDir, entry.storedFilename),
+        arcName,
+      };
+    });
   }
 
   async buildGuestZipEntries(
