@@ -19,6 +19,10 @@ import {
   verifyGuestbookMagicBytes,
   verifyMagicBytes,
 } from '../../src/infrastructure/media/fileType.js';
+import {
+  buildGuestbookDownloadFilename,
+  transcodeGuestbookMedia,
+} from '../../src/infrastructure/media/guestbookTranscoder.js';
 import { getMp4MovDurationSeconds } from '../../src/infrastructure/media/videoDuration.js';
 import { DataStore } from '../../src/infrastructure/storage/dataStore.js';
 import { FileSessionStore } from '../../src/infrastructure/storage/fileSessionStore.js';
@@ -48,7 +52,7 @@ after(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-test('Package metadata, LICENSE, and Unraid template match PixPool 3.3.1 by KhaosRipper', () => {
+test('Package metadata, LICENSE, and Unraid template match PixPool 3.3.2 by KhaosRipper', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(cfg.PROJECT_ROOT, 'package.json'), 'utf8')) as {
     name: string;
     version: string;
@@ -58,10 +62,10 @@ test('Package metadata, LICENSE, and Unraid template match PixPool 3.3.1 by Khao
     fs.readFileSync(path.join(cfg.PROJECT_ROOT, 'package-lock.json'), 'utf8')
   ) as { name: string; version: string };
   assert.equal(pkg.name, 'pixpool');
-  assert.equal(pkg.version, '3.3.1');
+  assert.equal(pkg.version, '3.3.2');
   assert.equal(pkg.author, 'KhaosRipper');
   assert.equal(lock.name, 'pixpool');
-  assert.equal(lock.version, '3.3.1');
+  assert.equal(lock.version, '3.3.2');
 
   const lic = fs.readFileSync(path.join(cfg.PROJECT_ROOT, 'LICENSE'), 'utf8');
   assert.match(lic, /Copyright \(c\) 2026 Andreas \(Malorley\)/);
@@ -225,9 +229,9 @@ test('FileSessionStore persists and expires sessions cleanly', async () => {
   store.stop();
 });
 
-test('EJS views compile cleanly for v3.3.1', async () => {
+test('EJS views compile cleanly for v3.3.2', async () => {
   const html = await ejs.renderFile(path.join(cfg.VIEWS_DIR, 'admin', 'event-print.ejs'), {
-    APP_VERSION: '3.3.1',
+    APP_VERSION: '3.3.2',
     event: { id: '123', name: 'Testparty', template: 'botanical-garden', password: 'abc' },
     guestUrl: 'https://fotos.example.com/e/123?pwd=abc',
     qr: 'data:image/png;base64,AA==',
@@ -235,9 +239,9 @@ test('EJS views compile cleanly for v3.3.1', async () => {
     guestbookQr: 'data:image/png;base64,BB==',
     printTarget: 'gallery',
   });
-  assert.match(html, /\/css\/print\.css\?v=3\.3\.1/);
-  assert.match(html, /\/js\/print-challenges\.js\?v=3\.3\.1/);
-  assert.match(html, /\/js\/print\.js\?v=3\.3\.1/);
+  assert.match(html, /\/css\/print\.css\?v=3\.3\.2/);
+  assert.match(html, /\/js\/print-challenges\.js\?v=3\.3\.2/);
+  assert.match(html, /\/js\/print\.js\?v=3\.3\.2/);
   assert.match(html, /id="print-occasion"/);
   assert.match(html, /id="print-target"/);
   void logger;
@@ -409,4 +413,40 @@ test('Guestbook magic bytes, plan gates, and occasion prompts validate cleanly',
   });
   assert.equal((await verifyGuestbookMagicBytes(wavPath, 'video')).ok, false);
   assert.equal((await verifyGuestbookMagicBytes(fakePath, 'audio')).ok, false);
+
+  assert.equal(
+    buildGuestbookDownloadFilename({
+      guestName: 'Timo Mittenmüller',
+      type: 'audio',
+      storedFilename: 'abc.mp3',
+    }),
+    'Timo_Mittenmueller_Sprachnachricht.mp3'
+  );
+  assert.equal(
+    buildGuestbookDownloadFilename({
+      guestName: 'Max & Moritz',
+      type: 'video',
+      storedFilename: 'xyz.mp4',
+    }),
+    'Max_Moritz_Videobotschaft.mp4'
+  );
+
+  // Wenn bereits Zielformat (.mp3), bleibt Datei unverändert; bei fehlendem ffmpeg greift sicherer Fallback
+  const mp3Path = path.join(dir, 'already.mp3');
+  fs.writeFileSync(mp3Path, Buffer.from('ID3-sample-data'));
+  const unchanged = await transcodeGuestbookMedia(mp3Path, 'audio', 'audio/mpeg', logger);
+  assert.equal(unchanged.storedFilename, 'already.mp3');
+  assert.equal(unchanged.mimeType, 'audio/mpeg');
+  assert.equal(unchanged.transcoded, false);
+
+  const fallback = await transcodeGuestbookMedia(
+    webmPath,
+    'audio',
+    'audio/webm',
+    logger,
+    'non-existent-ffmpeg-binary-check'
+  );
+  assert.equal(fallback.storedFilename, 'voice.webm');
+  assert.equal(fallback.mimeType, 'audio/webm');
+  assert.equal(fallback.transcoded, false);
 });

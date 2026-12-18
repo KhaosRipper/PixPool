@@ -53,7 +53,7 @@ after(() => {
 test('Healthcheck, favicon, and security headers work', async () => {
   const health = await request(appCtx.app).get('/healthz').expect(200);
   assert.equal(health.body.status, 'ok');
-  assert.equal(health.body.version, '3.3.1');
+  assert.equal(health.body.version, '3.3.2');
   assert.ok(health.headers['content-security-policy']);
   assert.equal(health.headers['x-frame-options'], 'DENY');
   assert.equal(health.headers['x-content-type-options'], 'nosniff');

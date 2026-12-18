@@ -1,6 +1,6 @@
 <img src="pixpool-icon.png" alt="PixPool Logo" width="96">
 
-# PixPool (v3.3.1)
+# PixPool (v3.3.2)
 
 **TypeScript · Express 5 · Node.js 24 LTS · Zod 4 · Helmet 9 · Stripe · Multi-Tenancy · Docker · Unraid**  
 Autor: **KhaosRipper** · Repository: https://github.com/KhaosRipper/PixPool
@@ -9,9 +9,9 @@ Moderne, responsive Event-Foto- und Video-Plattform zum Sammeln, Moderieren und 
 
 ![Landingpage](docs/screenshots/00-landingpage.png)
 
-## Neu in v3.3.1
+## Neu in v3.3.2
 
-- **Audio- & Video-Gästebuch ohne App**: Separater Gäste-Bereich (`/e/:eventId/gaestebuch`) mit eigenem QR-Code und Druckvorlage (`?target=guestbook`), direkter Sprach- & Videoaufnahme im Browser (`MediaRecorder`), Datei-Upload-Fallback, Magic-Byte-Validierung (`WebM`, `Ogg`, `MP4/M4A/MOV`, `WAV`, `MP3`), direkter Abspiel-Vorschau für abgesendete Botschaften sowie **Sichtbarkeit direkt auf dem Admin-Dashboard (`Gästebuch (N)`), in der Moderation (`/admin/events/:id/moderate`) und in `/admin/events/:id/gaestebuch`** inkl. ZIP-Gesamtdownload.
+- **Audio- & Video-Gästebuch als MP3 & MP4 (ohne App)**: Separater Gäste-Bereich (`/e/:eventId/gaestebuch`) mit eigenem QR-Code und Druckvorlage (`?target=guestbook`), direkter Sprach- & Videoaufnahme im Browser (`MediaRecorder`), Datei-Upload-Fallback, Magic-Byte-Validierung (`WebM`, `Ogg`, `MP4/M4A/MOV`, `WAV`, `MP3`), **automatischer serverseitiger `ffmpeg`-Konvertierung nach MP3 (Audio) und H.264/AAC-MP4 (Video)** für universelle Wiedergabe ohne `.weba`/`.webm`, sauber benannten Downloads (`<Name>_Sprachnachricht.mp3` / `<Name>_Videobotschaft.mp4`), direkter Vorschau beim Gast sowie Sichtbarkeit auf Admin-Dashboard (`Gästebuch (N)`), Moderation (`/moderate`) und `/admin/events/:id/gaestebuch` inkl. ZIP-Gesamtdownload.
 - **Optionale Aufgaben für Sprach-/Videobotschaften (ab Plus & Premium)**: Pro Event explizit aktivierbare Zufalls-Fragen und Aufgaben passend zum Anlass (**Hochzeit**, **Geburtstag & Party**, **Firmenevent & Gala**, **Feier / Allgemein**, je 24 Aufgaben) – im Tarif **Lite** deaktiviert.
 - **Foto-Challenges & Logo-Farbschema (seit v3.2.0)**: 128 druckfertige Foto-Challenge-Visitenkarten (`85×55 mm`) pro Anlass und Ozeanblau-/Petrol-Farbschema passend zum PixPool-Logo.
 - **Beispielbilder, Passwort-Reset & Brute-Force-Schutz (seit v3.1.0)**: Reale Event-Beispielbilder auf der Landingpage (`public/img/examples/`), missbrauchsgeschützter Kunden-Passwort-Reset (`/forgot-password`, `/reset-password`) sowie `BruteForceGuard`.
@@ -38,15 +38,15 @@ Moderne, responsive Event-Foto- und Video-Plattform zum Sammeln, Moderieren und 
 
 | Ansicht | Beschreibung |
 |---|---|
-| ![Landingpage](docs/screenshots/00-landingpage.png) | Öffentliche Start- und Buchungsseite (`GET /`, `v3.3.1`): Hero-Sektion, Produktvorschau und Feature-Karten im PixPool-Design. |
+| ![Landingpage](docs/screenshots/00-landingpage.png) | Öffentliche Start- und Buchungsseite (`GET /`, `v3.3.2`): Hero-Sektion, Produktvorschau und Feature-Karten im PixPool-Design. |
 | ![Preispakete](docs/screenshots/07-preispakete.png) | 3-Spalten-Preistabelle (**Lite** 14,90 €, **Plus** 29,90 € *Beliebt*, **Premium** 49,90 €) inkl. Pflichtbestätigungen und §-19-UStG-Hinweis. |
-| ![Kunden-Dashboard](docs/screenshots/08-kunden-dashboard.png) | Kunden-Dashboard im Dark Mode (`v3.3.1`) mit Kontingent-Fortschritt (Fotos, Video-Minuten, Events) und Ablaufdatum. |
-| ![Galerie](docs/screenshots/01-galerie.png) | Gäste-Galerie im Design „Botanischer Garten“ (Hellmodus, `v3.3.1`): freigegebene Fotos mit Uploader-Namen, Likes, Auswahl und Download. |
-| ![Events Dark Mode](docs/screenshots/02-admin-events.png) | Super-Admin-Übersicht im Dark Mode (`v3.3.1`) mit allen Events, Besitzer-Anzeige und Speicherstatistik. |
+| ![Kunden-Dashboard](docs/screenshots/08-kunden-dashboard.png) | Kunden-Dashboard im Dark Mode (`v3.3.2`) mit Kontingent-Fortschritt (Fotos, Video-Minuten, Events) und Ablaufdatum. |
+| ![Galerie](docs/screenshots/01-galerie.png) | Gäste-Galerie im Design „Botanischer Garten“ (Hellmodus, `v3.3.2`): freigegebene Fotos mit Uploader-Namen, Likes, Auswahl und Download. |
+| ![Events Dark Mode](docs/screenshots/02-admin-events.png) | Super-Admin-Übersicht im Dark Mode (`v3.3.2`) mit allen Events, Besitzer-Anzeige und Speicherstatistik. |
 | ![Event mit QR-Code & NFC](docs/screenshots/03-admin-event-qr.png) | Event bearbeiten: Gast-Link, NFC-Tag-Erstellung, QR-Code, Druckansicht, ZIP-Download und Sicherung. |
 | ![QR-Code Druckansicht](docs/screenshots/04-admin-druckansicht.png) | QR-Code-Druckansicht im Event-Design (hier Postkarten DIN A6 4× auf DIN A4; wahlweise auch DIN A4, DIN A5, gefaltete Tischkarten, Visitenkarten oder Foto-Challenge-Karten). |
 | ![Einstellungen](docs/screenshots/05-admin-einstellungen.png) | Globale Super-Admin-Einstellungen: Basis-URL sowie Upload-Limits für maximale Bildgröße, Videogröße und Dateianzahl pro Upload. |
-| ![Galerie Dark Mode](docs/screenshots/06-galerie-darkmode.png) | Gäste-Galerie im Design „Winterzauber“ mit aktiviertem Dark Mode (`v3.3.1`). |
+| ![Galerie Dark Mode](docs/screenshots/06-galerie-darkmode.png) | Gäste-Galerie im Design „Winterzauber“ mit aktiviertem Dark Mode (`v3.3.2`). |
 
 > Alle Screenshots stammen aus einer lokalen **PixPool**-Demo-Instanz mit erfundenen Events, Kunden, Gästen und per Skript erzeugten Grafiken (keine echten Fotos oder Personen).
 

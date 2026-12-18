@@ -13,6 +13,7 @@ import { GUESTBOOK_PROMPTS } from '../../config/guestbookPrompts.js';
 import { planSupportsGuestbookPrompts } from '../../config/plans.js';
 import type { AppLogger } from '../../infrastructure/logger.js';
 import { classifyFile, verifyGuestbookMagicBytes } from '../../infrastructure/media/fileType.js';
+import { transcodeGuestbookMedia } from '../../infrastructure/media/guestbookTranscoder.js';
 import { streamZip } from '../../infrastructure/media/zipStream.js';
 import type { DataStore } from '../../infrastructure/storage/dataStore.js';
 import {
@@ -369,13 +370,20 @@ export function createGuestRouter(deps: GuestRouterDeps): Router {
         return;
       }
 
-      let storedFilename = req.file.filename;
-      if (path.extname(storedFilename).toLowerCase() !== magic.ext) {
+      let currentPath = req.file.path;
+      if (path.extname(req.file.filename).toLowerCase() !== magic.ext) {
         const nextName = `${crypto.randomUUID()}${magic.ext}`;
         const nextPath = path.join(path.dirname(req.file.path), nextName);
         await fs.rename(req.file.path, nextPath);
-        storedFilename = nextName;
+        currentPath = nextPath;
       }
+
+      const transcoded = await transcodeGuestbookMedia(
+        currentPath,
+        mediaType,
+        magic.mimeType,
+        logger
+      );
 
       const rawDuration = Number(body.durationSeconds);
       const durationSeconds =
@@ -396,9 +404,9 @@ export function createGuestRouter(deps: GuestRouterDeps): Router {
       const entry = await dataStore.addGuestbookEntry(event.id, {
         guestName,
         type: mediaType,
-        mimeType: magic.mimeType,
-        storedFilename,
-        size: req.file.size,
+        mimeType: transcoded.mimeType,
+        storedFilename: transcoded.storedFilename,
+        size: transcoded.size,
         ...(durationSeconds !== undefined ? { durationSeconds } : {}),
         ...(promptText ? { promptText } : {}),
       });

@@ -1145,6 +1145,14 @@ test('Audio & video guestbook provides separate QR access, media upload, admin p
 
   await plusAgent.get(`/admin/events/${plusEvent.id}/gaestebuch/${entryId}/media`).expect(200);
 
+  const dlRes = await plusAgent
+    .get(`/admin/events/${plusEvent.id}/gaestebuch/${entryId}/media?download=1`)
+    .expect(200);
+  assert.match(
+    dlRes.headers['content-disposition'] ?? '',
+    /attachment; filename="?Tante_Erna_Sprachnachricht\./
+  );
+
   const zipRes = await plusAgent
     .get(`/admin/events/${plusEvent.id}/gaestebuch/download-all`)
     .expect(200);

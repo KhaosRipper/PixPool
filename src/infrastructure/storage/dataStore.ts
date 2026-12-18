@@ -575,4 +575,25 @@ export class DataStore {
       list.filter((entry) => entry.id !== entryId)
     );
   }
+
+  async updateGuestbookEntry(
+    eventId: string,
+    entryId: string,
+    patch: Partial<GuestbookEntry>
+  ): Promise<GuestbookEntry | null> {
+    let updated: GuestbookEntry | null = null;
+    await this.store.updateJson<GuestbookEntry[]>(this.guestbookPath(eventId), [], (list) =>
+      list.map((entry) => {
+        if (entry.id !== entryId) return entry;
+        updated = {
+          ...entry,
+          ...patch,
+          id: entry.id,
+          createdAt: entry.createdAt,
+        };
+        return updated;
+      })
+    );
+    return updated;
+  }
 }

@@ -11,6 +11,7 @@ import {
 import { planSupportsGuestbookPrompts, PLANS } from '../../config/plans.js';
 import { getTemplateLabel, TEMPLATES } from '../../config/templates.js';
 import type { EventConfig } from '../../domain/types.js';
+import { buildGuestbookDownloadFilename } from '../../infrastructure/media/guestbookTranscoder.js';
 import { streamZip } from '../../infrastructure/media/zipStream.js';
 import type { AppLogger } from '../../infrastructure/logger.js';
 import type { DataStore } from '../../infrastructure/storage/dataStore.js';
@@ -603,7 +604,7 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
 
   router.get('/events/:id/gaestebuch/download-all', limiters.zipLimiter, async (req, res) => {
     const event = await loadAuthorizedEvent(req);
-    const files = await adminService.buildGuestbookZipEntries(event.id);
+    const files = await adminService.buildGuestbookZipEntries(event.id, logger);
     await streamZip(res, `${event.name.replace(/[^a-z0-9]+/gi, '_')}_gaestebuch.zip`, files);
   });
 
@@ -614,8 +615,14 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
       res.status(404).end();
       return;
     }
-    res.setHeader('Content-Type', entry.mimeType);
-    res.sendFile(path.join(dataStore.paths(event.id).guestbookDir, entry.storedFilename));
+    const ready = await adminService.ensureStandardGuestbookEntry(event.id, entry, logger);
+    const filePath = path.join(dataStore.paths(event.id).guestbookDir, ready.storedFilename);
+    res.setHeader('Content-Type', ready.mimeType);
+    if (req.query.download === '1') {
+      res.download(filePath, buildGuestbookDownloadFilename(ready));
+      return;
+    }
+    res.sendFile(filePath);
   });
 
   router.post('/events/:id/gaestebuch/:entryId/delete', verifyCsrfToken, async (req, res) => {

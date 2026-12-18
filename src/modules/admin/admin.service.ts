@@ -1,6 +1,11 @@
 import path from 'node:path';
 import type { AppConfig } from '../../config/env.js';
-import type { EventConfig, EventStats, PhotoRecord } from '../../domain/types.js';
+import type { EventConfig, EventStats, GuestbookEntry, PhotoRecord } from '../../domain/types.js';
+import type { AppLogger } from '../../infrastructure/logger.js';
+import {
+  buildGuestbookDownloadFilename,
+  transcodeGuestbookMedia,
+} from '../../infrastructure/media/guestbookTranscoder.js';
 import { uniqueArchiveNames, type ZipEntry } from '../../infrastructure/media/zipStream.js';
 import type { BackupScheduler } from '../../infrastructure/scheduler.js';
 import type { DataStore } from '../../infrastructure/storage/dataStore.js';
@@ -126,25 +131,51 @@ export class AdminService {
     }));
   }
 
-  async buildGuestbookZipEntries(eventId: string): Promise<ZipEntry[]> {
+  async ensureStandardGuestbookEntry(
+    eventId: string,
+    entry: GuestbookEntry,
+    logger?: AppLogger
+  ): Promise<GuestbookEntry> {
+    const targetExt = entry.type === 'video' ? '.mp4' : '.mp3';
+    if (path.extname(entry.storedFilename).toLowerCase() === targetExt) {
+      return entry;
+    }
+    const filePath = path.join(this.dataStore.paths(eventId).guestbookDir, entry.storedFilename);
+    const result = await transcodeGuestbookMedia(filePath, entry.type, entry.mimeType, logger);
+    if (result.transcoded) {
+      const updated = await this.dataStore.updateGuestbookEntry(eventId, entry.id, {
+        storedFilename: result.storedFilename,
+        mimeType: result.mimeType,
+        size: result.size,
+      });
+      if (updated) return updated;
+    }
+    return entry;
+  }
+
+  async buildGuestbookZipEntries(eventId: string, logger?: AppLogger): Promise<ZipEntry[]> {
     const entries = await this.dataStore.getGuestbookEntries(eventId);
     const paths = this.dataStore.paths(eventId);
     const used = new Set<string>();
-    return entries.map((entry, idx) => {
-      const safeGuest = entry.guestName.replace(/[^a-z0-9äöüß_-]+/gi, '_') || 'gast';
-      const ext = path.extname(entry.storedFilename) || '.webm';
-      let arcName = `${String(idx + 1).padStart(2, '0')}_${safeGuest}_${entry.type}${ext}`;
+    const out: ZipEntry[] = [];
+    for (let idx = 0; idx < entries.length; idx += 1) {
+      const ready = await this.ensureStandardGuestbookEntry(eventId, entries[idx]!, logger);
+      const baseDownloadName = buildGuestbookDownloadFilename(ready);
+      const ext = path.extname(baseDownloadName);
+      const stem = path.basename(baseDownloadName, ext);
+      let arcName = `${String(idx + 1).padStart(2, '0')}_${baseDownloadName}`;
       let suffix = 2;
       while (used.has(arcName)) {
-        arcName = `${String(idx + 1).padStart(2, '0')}_${safeGuest}_${entry.type}_${suffix}${ext}`;
+        arcName = `${String(idx + 1).padStart(2, '0')}_${stem}_${suffix}${ext}`;
         suffix += 1;
       }
       used.add(arcName);
-      return {
-        filePath: path.join(paths.guestbookDir, entry.storedFilename),
+      out.push({
+        filePath: path.join(paths.guestbookDir, ready.storedFilename),
         arcName,
-      };
-    });
+      });
+    }
+    return out;
   }
 
   async buildGuestZipEntries(

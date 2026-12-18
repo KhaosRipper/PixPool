@@ -11,12 +11,12 @@ FROM mirror.gcr.io/library/node:24-alpine AS runner
 LABEL org.opencontainers.image.source="https://github.com/KhaosRipper/PixPool"
 LABEL org.opencontainers.image.title="PixPool"
 LABEL org.opencontainers.image.authors="KhaosRipper"
-LABEL org.opencontainers.image.version="3.3.1"
+LABEL org.opencontainers.image.version="3.3.2"
 LABEL net.unraid.docker.icon="https://raw.githubusercontent.com/KhaosRipper/PixPool/main/pixpool-icon.png"
 LABEL net.unraid.docker.webui="http://[IP]:[PORT:3005]/"
 LABEL net.unraid.docker.managed="dockerman"
 
-RUN apk add --no-cache vips su-exec
+RUN apk add --no-cache vips su-exec ffmpeg
 
 WORKDIR /app
 COPY package.json package-lock.json ./

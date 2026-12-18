@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.3.2 - 2026-12-18
+
+- **Gästebuch-Aufnahmen als universelles MP3 & MP4**: Eingehende Browser-Aufnahmen (`.webm`/`.weba`/`.ogg`/`.wav`) werden serverseitig per `ffmpeg` (im Docker-Image enthalten) automatisch in **MP3** (`audio/mpeg`) bzw. **MP4 H.264/AAC** (`video/mp4`) konvertiert – bestehende Altaufnahmen werden beim Download oder ZIP-Export automatisch nachkonvertiert.
+- **Saubere Download-Dateinamen**: Einzel-Downloads (`/media?download=1`) und das Gästebuch-ZIP liefern sprechende Dateinamen wie `<Gastname>_Sprachnachricht.mp3` bzw. `<Gastname>_Videobotschaft.mp4` statt `<UUID>.weba`.
+
 ## 3.3.1 - 2026-12-18
 
 - **Gästebuch-Botschaften direkt sichtbar gemacht**: Gespeicherte Sprachnachrichten und Videobotschaften werden nun direkt auf dem Admin-Dashboard (Statistik + Button `Gästebuch (N)`), in der Event-Moderation (`/admin/events/:id/moderate` im eigenen Abschnitt unterhalb der Fotos mit Player, Download & Lösch-Button) sowie nach dem Absenden direkt beim Gast in `#gb-sent-list` angezeigt.
