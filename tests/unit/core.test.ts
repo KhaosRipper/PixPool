@@ -12,6 +12,7 @@ import { classifyFile, verifyMagicBytes } from '../../src/infrastructure/media/f
 import { getMp4MovDurationSeconds } from '../../src/infrastructure/media/videoDuration.js';
 import { DataStore } from '../../src/infrastructure/storage/dataStore.js';
 import { FileSessionStore } from '../../src/infrastructure/storage/fileSessionStore.js';
+import { BruteForceGuard, formatLockoutMessage } from '../../src/middleware/bruteForce.js';
 import {
   domainSchema,
   parseEventForm,
@@ -274,4 +275,46 @@ test('getMp4MovDurationSeconds extracts mvhd duration (v0/v1) and rejects invali
   assert.equal(await getMp4MovDurationSeconds(v0Path), 42.5);
   assert.equal(await getMp4MovDurationSeconds(v1Path), 125.25);
   assert.equal(await getMp4MovDurationSeconds(badPath), null);
+});
+
+test('BruteForceGuard locks after 5 failures with exponential backoff and resets on success', () => {
+  const guard = new BruteForceGuard({
+    maxAttempts: 5,
+    windowMs: 15 * 60 * 1000,
+    baseLockMs: 15 * 60 * 1000,
+    maxLockMs: 24 * 60 * 60 * 1000,
+  });
+
+  const t0 = 1_700_000_000_000;
+  const keys = ['login-ip:1.2.3.4', 'account:superadmin'];
+
+  for (let i = 0; i < 4; i += 1) {
+    const r = guard.recordFailure(keys, t0 + i * 1000);
+    assert.equal(r.locked, false);
+    assert.equal(guard.check(keys, t0 + i * 1000).blocked, false);
+  }
+
+  // 5th failure locks for 15 minutes (900s)
+  const fifth = guard.recordFailure(keys, t0 + 4000);
+  assert.equal(fifth.locked, true);
+  assert.equal(fifth.retryAfterSeconds, 900);
+  assert.equal(guard.check(keys, t0 + 5000).blocked, true);
+  assert.match(formatLockoutMessage(fifth.retryAfterSeconds), /15 Minuten/);
+
+  // Account remains blocked from a different IP during lockout
+  assert.equal(guard.check(['login-ip:9.9.9.9', 'account:superadmin'], t0 + 5000).blocked, true);
+
+  // After 15 min lockout expires, another 5 failures double lockout to 30 min (1800s)
+  const t1 = t0 + 4000 + 15 * 60 * 1000 + 1000;
+  assert.equal(guard.check(keys, t1).blocked, false);
+  for (let i = 0; i < 4; i += 1) {
+    assert.equal(guard.recordFailure(keys, t1 + i * 1000).locked, false);
+  }
+  const secondLock = guard.recordFailure(keys, t1 + 4000);
+  assert.equal(secondLock.locked, true);
+  assert.equal(secondLock.retryAfterSeconds, 1800);
+
+  // Successful login clears keys
+  guard.recordSuccess(keys);
+  assert.equal(guard.check(keys, t1 + 5000).blocked, false);
 });

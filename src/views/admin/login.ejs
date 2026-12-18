@@ -4,15 +4,15 @@
     <div class="text-center">
       <img src="/img/pixpool-icon.png?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.0.0' %>" alt="PixPool" class="login-logo" width="64" height="64">
       <h1>PixPool Login</h1>
-      <p class="text-muted">Melde dich mit deiner Kunden-E-Mail oder als Super-Admin an.</p>
+      <p class="text-muted">Bitte melde dich an, um deine Events zu verwalten.</p>
     </div>
     <% if (typeof notice !== 'undefined' && notice) { %><div class="alert alert-success"><%= notice %></div><% } %>
     <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
     <form method="POST" action="/admin/login" class="stack">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="field">
-        <label for="email">E-Mail (Kunden-Login)</label>
-        <input type="email" id="email" name="email" value="<%= typeof email !== 'undefined' ? email : '' %>" placeholder="kunde@beispiel.de (leer für Super-Admin)" autocomplete="email">
+        <label for="email">E-Mail</label>
+        <input type="email" id="email" name="email" value="<%= typeof email !== 'undefined' ? email : '' %>" placeholder="kunde@beispiel.de" autocomplete="email">
       </div>
       <div class="field">
         <label for="password">Passwort</label>

@@ -7,6 +7,7 @@ import { MailService } from './infrastructure/mail/mailService.js';
 import type { BackupScheduler } from './infrastructure/scheduler.js';
 import type { DataStore } from './infrastructure/storage/dataStore.js';
 import { FileSessionStore } from './infrastructure/storage/fileSessionStore.js';
+import { BruteForceGuard } from './middleware/bruteForce.js';
 import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { createRateLimiters } from './middleware/rateLimit.js';
 import { createSecurityMiddleware } from './middleware/security.js';
@@ -32,6 +33,7 @@ export interface AppDependencies {
   scheduler: BackupScheduler;
   mailService?: MailService;
   stripeClient?: StripeClientLike;
+  bruteForce?: BruteForceGuard;
   disableRateLimits?: boolean;
 }
 
@@ -50,6 +52,7 @@ export function createApp(deps: AppDependencies): PixPoolApp {
     scheduler,
     mailService = new MailService(cfg, logger),
     stripeClient,
+    bruteForce: customBruteForce,
     disableRateLimits = false,
   } = deps;
   const app = express();
@@ -68,6 +71,7 @@ export function createApp(deps: AppDependencies): PixPoolApp {
   });
 
   const limiters = createRateLimiters(disableRateLimits);
+  const bruteForce = customBruteForce ?? new BruteForceGuard({ disabled: disableRateLimits });
   const adminService = new AdminService(dataStore, scheduler, cfg);
   const customerAuth = new CustomerAuthService(dataStore);
   const guestService = new GuestService(dataStore, logger);
@@ -127,15 +131,24 @@ export function createApp(deps: AppDependencies): PixPoolApp {
   });
 
   app.use('/', createPublicRouter(cfg));
-  app.use('/setup-account', createSetupRouter({ customerAuth, limiters }));
+  app.use('/setup-account', createSetupRouter({ customerAuth, limiters, bruteForce, logger }));
   app.use('/api/billing', createBillingRouter(billingService, limiters));
   app.use(
     '/admin',
-    createAdminRouter({ cfg, dataStore, adminAuth, customerAuth, adminService, limiters })
+    createAdminRouter({
+      cfg,
+      dataStore,
+      adminAuth,
+      customerAuth,
+      adminService,
+      limiters,
+      bruteForce,
+      logger,
+    })
   );
   app.use(
     '/e/:eventId',
-    createGuestRouter({ dataStore, guestService, limiters, disableRateLimits })
+    createGuestRouter({ dataStore, guestService, limiters, bruteForce, logger })
   );
 
   app.use(notFoundHandler);

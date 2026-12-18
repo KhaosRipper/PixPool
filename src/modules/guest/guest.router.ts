@@ -4,6 +4,7 @@ import path from 'node:path';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import multer from 'multer';
 import type { EventConfig, GuestSessionState, UploadLimits } from '../../domain/types.js';
+import type { AppLogger } from '../../infrastructure/logger.js';
 import { classifyFile } from '../../infrastructure/media/fileType.js';
 import { streamZip } from '../../infrastructure/media/zipStream.js';
 import type { DataStore } from '../../infrastructure/storage/dataStore.js';
@@ -13,6 +14,7 @@ import {
   validateUuidParam,
   validateUuidValue,
 } from '../../middleware/auth.js';
+import { formatLockoutMessage, type BruteForceGuard } from '../../middleware/bruteForce.js';
 import { ensureCsrfToken, extractCsrfToken, verifyCsrfToken } from '../../middleware/csrf.js';
 import type { RateLimiters } from '../../middleware/rateLimit.js';
 import { uploadWindowOpen } from '../../shared/eventWindows.js';
@@ -32,37 +34,17 @@ function guestSessionOf(req: EventRequest): GuestSessionState {
   return req.session.events[eventId];
 }
 
-function createLinkPwdLimiter(disabled: boolean) {
-  const fails = new Map<string, number[]>();
-  const WINDOW_MS = 15 * 60 * 1000;
-  const MAX = 20;
-  const recent = (key: string) => (fails.get(key) ?? []).filter((t) => Date.now() - t < WINDOW_MS);
-
-  return {
-    isLimited: (req: Request) => {
-      if (disabled) return false;
-      const key = `${req.ip ?? ''}|${String(req.params.eventId ?? '')}`;
-      return recent(key).length >= MAX;
-    },
-    hit: (req: Request) => {
-      const key = `${req.ip ?? ''}|${String(req.params.eventId ?? '')}`;
-      fails.set(key, [...recent(key), Date.now()]);
-      if (fails.size > 5000) fails.clear();
-    },
-  };
-}
-
 export interface GuestRouterDeps {
   dataStore: DataStore;
   guestService: GuestService;
   limiters: RateLimiters;
-  disableRateLimits?: boolean;
+  bruteForce: BruteForceGuard;
+  logger: AppLogger;
 }
 
 export function createGuestRouter(deps: GuestRouterDeps): Router {
-  const { dataStore, guestService, limiters, disableRateLimits = false } = deps;
+  const { dataStore, guestService, limiters, bruteForce, logger } = deps;
   const router = Router({ mergeParams: true });
-  const linkPwdLimiter = createLinkPwdLimiter(disableRateLimits);
 
   router.use(ensureCsrfToken);
   router.param('photoId', validateUuidParam);
@@ -133,20 +115,37 @@ export function createGuestRouter(deps: GuestRouterDeps): Router {
     const pwd = typeof req.query.pwd === 'string' ? req.query.pwd : undefined;
 
     if (pwd && !gs.authenticated) {
-      if (linkPwdLimiter.isLimited(req)) {
+      const ip = req.ip || 'unknown';
+      const key = `guest:${ip}:${event.id}`;
+      const lockStatus = bruteForce.check([key]);
+      if (lockStatus.blocked) {
+        res.setHeader('Retry-After', String(lockStatus.retryAfterSeconds));
         res.status(429).render('guest/login', {
-          error: 'Zu viele Versuche. Bitte später erneut versuchen.',
+          error: formatLockoutMessage(lockStatus.retryAfterSeconds),
           prefillPwd: '',
         });
         return;
       }
       if (guestService.passwordMatches(pwd, event.password)) {
+        bruteForce.recordSuccess([key]);
         gs.authenticated = true;
         res.redirect(`/e/${event.id}`);
         return;
       }
-      linkPwdLimiter.hit(req);
-      res.render('guest/login', { error: 'Falsches Passwort.', prefillPwd: '' });
+      const fail = bruteForce.recordFailure([key]);
+      logger.warn(
+        { ip, eventId: event.id, locked: fail.locked, retryAfterSeconds: fail.retryAfterSeconds },
+        'Fehlgeschlagener Gast-Login (Link-Passwort)'
+      );
+      if (fail.locked) {
+        res.setHeader('Retry-After', String(fail.retryAfterSeconds));
+        res.status(429).render('guest/login', {
+          error: formatLockoutMessage(fail.retryAfterSeconds),
+          prefillPwd: '',
+        });
+        return;
+      }
+      res.status(401).render('guest/login', { error: 'Falsches Passwort.', prefillPwd: '' });
       return;
     }
 
@@ -165,12 +164,37 @@ export function createGuestRouter(deps: GuestRouterDeps): Router {
     const event = req.event!;
     const gs = guestSessionOf(req);
     const body = (req.body ?? {}) as Record<string, unknown>;
+    const ip = req.ip || 'unknown';
+    const key = `guest:${ip}:${event.id}`;
+    const lockStatus = bruteForce.check([key]);
+    if (lockStatus.blocked) {
+      res.setHeader('Retry-After', String(lockStatus.retryAfterSeconds));
+      res.status(429).render('guest/login', {
+        error: formatLockoutMessage(lockStatus.retryAfterSeconds),
+        prefillPwd: '',
+      });
+      return;
+    }
     if (guestService.passwordMatches(body.password, event.password)) {
+      bruteForce.recordSuccess([key]);
       gs.authenticated = true;
       res.redirect(`/e/${event.id}`);
       return;
     }
-    res.render('guest/login', { error: 'Falsches Passwort.', prefillPwd: '' });
+    const fail = bruteForce.recordFailure([key]);
+    logger.warn(
+      { ip, eventId: event.id, locked: fail.locked, retryAfterSeconds: fail.retryAfterSeconds },
+      'Fehlgeschlagener Gast-Login'
+    );
+    if (fail.locked) {
+      res.setHeader('Retry-After', String(fail.retryAfterSeconds));
+      res.status(429).render('guest/login', {
+        error: formatLockoutMessage(fail.retryAfterSeconds),
+        prefillPwd: '',
+      });
+      return;
+    }
+    res.status(401).render('guest/login', { error: 'Falsches Passwort.', prefillPwd: '' });
   });
 
   router.post('/name', requireGuestAuth, verifyCsrfToken, async (req: EventRequest, res) => {

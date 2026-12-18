@@ -19,7 +19,7 @@ export function createRateLimiters(disabled = false): RateLimiters {
     });
 
   return {
-    loginLimiter: make(20, 'Zu viele Login-Versuche. Bitte später erneut versuchen.'),
+    loginLimiter: make(10, 'Zu viele Login-Versuche. Bitte später erneut versuchen.'),
     settingsLimiter: make(20, 'Zu viele Versuche. Bitte später erneut versuchen.'),
     uploadLimiter: make(30, 'Zu viele Uploads in kurzer Zeit. Bitte später erneut versuchen.'),
     zipLimiter: make(15, 'Zu viele Download-Anfragen. Bitte später erneut versuchen.'),

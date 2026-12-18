@@ -157,7 +157,7 @@ docker compose up -d --build
 - **Helmet 9**: Strikt konfigurierte `Content-Security-Policy`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, `Permissions-Policy`.
 - **Upload-Schutz**: Prüfung von Dateiendung **und** Magic Bytes (`JPEG`, `PNG`, `WEBP`, `HEIC/HEIF`, `MP4`, `MOV`), getrennte Größen- und Dateianzahl-Limits sowie erneute Kodierung aller Bilder über `sharp`.
 - **Session & CSRF**: Persistenter Datei-Session-Store mit `httpOnly`-Cookies, Session-Regeneration beim Admin-Login und Timing-Safe-CSRF-Prüfung auf allen zustandsändernden Endpunkten.
-- **Rate Limiting**: Schutz auf Login-, Einstellungs-, Upload- und ZIP-Download-Routen.
+- **Brute-Force-Schutz & Rate Limiting**: Mehrstufiger `BruteForceGuard` (IP + Account-Sperre mit exponentiellem Backoff ab 5 Fehlversuchen, `401`/`429` + `Retry-After`-Header für fail2ban/Reverse-Proxy-WAFs) auf `/admin/login`, `/setup-account` und dem Gäste-Login (`/e/:eventId`) sowie Rate-Limits auf Login-, Einstellungs-, Upload- und ZIP-Download-Routen.
 
 ## Lizenz & Autor
 

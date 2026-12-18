@@ -7,6 +7,7 @@ import { PLANS } from '../../config/plans.js';
 import { getTemplateLabel, TEMPLATES } from '../../config/templates.js';
 import type { EventConfig } from '../../domain/types.js';
 import { streamZip } from '../../infrastructure/media/zipStream.js';
+import type { AppLogger } from '../../infrastructure/logger.js';
 import type { DataStore } from '../../infrastructure/storage/dataStore.js';
 import {
   assertEventAccess,
@@ -16,6 +17,7 @@ import {
   validateGuestFolderParam,
   validateUuidParam,
 } from '../../middleware/auth.js';
+import { formatLockoutMessage, type BruteForceGuard } from '../../middleware/bruteForce.js';
 import { ensureCsrfToken, verifyCsrfToken } from '../../middleware/csrf.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import type { RateLimiters } from '../../middleware/rateLimit.js';
@@ -46,10 +48,13 @@ export interface AdminRouterDeps {
   customerAuth: CustomerAuthService;
   adminService: AdminService;
   limiters: RateLimiters;
+  bruteForce: BruteForceGuard;
+  logger: AppLogger;
 }
 
 export function createAdminRouter(deps: AdminRouterDeps): Router {
-  const { cfg, dataStore, adminAuth, customerAuth, adminService, limiters } = deps;
+  const { cfg, dataStore, adminAuth, customerAuth, adminService, limiters, bruteForce, logger } =
+    deps;
   const router = Router();
 
   router.use(ensureCsrfToken);
@@ -116,13 +121,54 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
   });
 
   router.post('/login', limiters.loginLimiter, verifyCsrfToken, async (req, res) => {
-    const parsed = loginSchema.safeParse(req.body ?? {});
-    if (!parsed.success) {
-      res.render('admin/login', {
-        error: parsed.error.issues[0]?.message ?? 'Ungültige Zugangsdaten.',
-        email: '',
+    const rawBody = (req.body ?? {}) as Record<string, unknown>;
+    const rawEmail = typeof rawBody.email === 'string' ? rawBody.email.trim() : '';
+    const ip = req.ip || 'unknown';
+    const accountKey = rawEmail ? `account:${rawEmail.toLowerCase()}` : 'account:superadmin';
+    const keys = [`login-ip:${ip}`, accountKey];
+
+    const lockStatus = bruteForce.check(keys);
+    if (lockStatus.blocked) {
+      res.setHeader('Retry-After', String(lockStatus.retryAfterSeconds));
+      res.status(429).render('admin/login', {
+        error: formatLockoutMessage(lockStatus.retryAfterSeconds),
+        email: rawEmail,
         notice: null,
       });
+      return;
+    }
+
+    const recordFailedLogin = (displayEmail: string) => {
+      const fail = bruteForce.recordFailure(keys);
+      logger.warn(
+        {
+          ip,
+          target: accountKey,
+          attempts: fail.attempts,
+          locked: fail.locked,
+          retryAfterSeconds: fail.retryAfterSeconds,
+        },
+        'Fehlgeschlagener Login-Versuch'
+      );
+      if (fail.locked) {
+        res.setHeader('Retry-After', String(fail.retryAfterSeconds));
+        res.status(429).render('admin/login', {
+          error: formatLockoutMessage(fail.retryAfterSeconds),
+          email: displayEmail,
+          notice: null,
+        });
+        return;
+      }
+      res.status(401).render('admin/login', {
+        error: 'E-Mail oder Passwort ungültig.',
+        email: displayEmail,
+        notice: null,
+      });
+    };
+
+    const parsed = loginSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      recordFailedLogin(rawEmail);
       return;
     }
 
@@ -130,6 +176,7 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
     if (!email) {
       const valid = await adminAuth.verifyPassword(password);
       if (valid) {
+        bruteForce.recordSuccess(keys);
         req.session.regenerate((err) => {
           if (err) {
             res
@@ -144,21 +191,18 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
         });
         return;
       }
-      res.render('admin/login', { error: 'Falsches Passwort.', email: '', notice: null });
+      recordFailedLogin('');
       return;
     }
 
     if (!loginEmailSchema.safeParse(email).success) {
-      res.render('admin/login', {
-        error: 'Bitte eine gültige E-Mail-Adresse eingeben.',
-        email,
-        notice: null,
-      });
+      recordFailedLogin(email);
       return;
     }
 
     const customer = await customerAuth.verifyCustomerLogin(email, password);
     if (customer) {
+      bruteForce.recordSuccess(keys);
       req.session.regenerate((err) => {
         if (err) {
           res
@@ -174,11 +218,7 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
       return;
     }
 
-    res.render('admin/login', {
-      error: 'E-Mail oder Passwort ungültig.',
-      email,
-      notice: null,
-    });
+    recordFailedLogin(email);
   });
 
   router.post('/logout', requireAuth, verifyCsrfToken, (req, res) => {

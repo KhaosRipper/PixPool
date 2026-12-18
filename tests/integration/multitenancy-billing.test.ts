@@ -12,6 +12,7 @@ import { createLogger } from '../../src/infrastructure/logger.js';
 import { MailService } from '../../src/infrastructure/mail/mailService.js';
 import { BackupScheduler } from '../../src/infrastructure/scheduler.js';
 import { DataStore } from '../../src/infrastructure/storage/dataStore.js';
+import { BruteForceGuard } from '../../src/middleware/bruteForce.js';
 import { AdminAuthService } from '../../src/modules/auth/adminAuth.service.js';
 import { CustomerAuthService } from '../../src/modules/auth/customerAuth.service.js';
 import type { StripeClientLike } from '../../src/modules/billing/billing.service.js';
@@ -667,4 +668,117 @@ test('Guest uploads enforce photo count and video duration quotas and dashboard 
   assert.match(dash.text, /Aktiv bis:/);
   assert.match(dash.text, /<strong>2 \/ 2<\/strong>/);
   assert.match(dash.text, /<strong>0,7 \/ 1 Min\.<\/strong>/);
+});
+
+test('Brute-force protection blocks repeated failed logins on admin, setup-account, and guest routes', async () => {
+  const bfDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pixpool-bf-'));
+  const bfCfg = loadConfig({
+    NODE_ENV: 'test',
+    DATA_DIR: bfDir,
+    ADMIN_PASSWORD: 'StrongAdminPassword!',
+    SESSION_SECRET: 'brute-force-test-secret-at-least-32-chars',
+    BASE_URL: 'http://localhost:3005',
+    TRUST_PROXY: 'true',
+  });
+  const bfLogger = createLogger('silent');
+  const bfStore = new DataStore(bfCfg);
+  const bfAdminAuth = new AdminAuthService(bfStore, bfCfg);
+  await bfAdminAuth.ensureMigrated();
+  const bfScheduler = new BackupScheduler(bfStore, bfLogger);
+  const bfApp = createApp({
+    cfg: bfCfg,
+    logger: bfLogger,
+    dataStore: bfStore,
+    adminAuth: bfAdminAuth,
+    scheduler: bfScheduler,
+    bruteForce: new BruteForceGuard({ maxAttempts: 5, baseLockMs: 60_000 }),
+    disableRateLimits: true,
+  });
+
+  try {
+    const adminAgent = request.agent(bfApp.app);
+    const loginPage = await adminAgent.get('/admin/login').expect(200);
+    const csrf = extractCsrf(loginPage.text);
+
+    // 4 wrong Super-Admin passwords -> 401
+    for (let i = 0; i < 4; i += 1) {
+      await adminAgent
+        .post('/admin/login')
+        .set('X-Forwarded-For', '203.0.113.10')
+        .type('form')
+        .send({ _csrf: csrf, email: '', password: `wrong-${i}` })
+        .expect(401);
+    }
+
+    // 5th wrong attempt triggers 429 lockout with Retry-After
+    const lockedRes = await adminAgent
+      .post('/admin/login')
+      .set('X-Forwarded-For', '203.0.113.10')
+      .type('form')
+      .send({ _csrf: csrf, email: '', password: 'wrong-final' })
+      .expect(429);
+    assert.ok(Number(lockedRes.headers['retry-after']) >= 1);
+
+    // Even the CORRECT password from a DIFFERENT IP is blocked while superadmin account is locked
+    const otherIpAgent = request.agent(bfApp.app);
+    const otherLoginPage = await otherIpAgent
+      .get('/admin/login')
+      .set('X-Forwarded-For', '198.51.100.22')
+      .expect(200);
+    await otherIpAgent
+      .post('/admin/login')
+      .set('X-Forwarded-For', '198.51.100.22')
+      .type('form')
+      .send({
+        _csrf: extractCsrf(otherLoginPage.text),
+        email: '',
+        password: 'StrongAdminPassword!',
+      })
+      .expect(429);
+
+    // Setup-account token brute-force locks after 5 invalid probes
+    for (let i = 0; i < 4; i += 1) {
+      await request(bfApp.app)
+        .get(`/setup-account?token=${'a'.repeat(64)}`)
+        .set('X-Forwarded-For', '198.51.100.55')
+        .expect(400);
+    }
+    const setupLocked = await request(bfApp.app)
+      .get(`/setup-account?token=${'b'.repeat(64)}`)
+      .set('X-Forwarded-For', '198.51.100.55')
+      .expect(429);
+    assert.ok(Number(setupLocked.headers['retry-after']) >= 1);
+
+    // Guest login brute-force locks after 5 wrong event passwords
+    const ev = await bfStore.createEvent({
+      name: 'Locked Guest Event',
+      template: 'modern-minimal',
+      password: 'correct-event-pwd',
+    });
+    const guestAgent = request.agent(bfApp.app);
+    const guestLoginPage = await guestAgent
+      .get(`/e/${ev.id}`)
+      .set('X-Forwarded-For', '192.0.2.77')
+      .expect(200);
+    const guestCsrf = extractCsrf(guestLoginPage.text);
+
+    for (let i = 0; i < 4; i += 1) {
+      await guestAgent
+        .post(`/e/${ev.id}/login`)
+        .set('X-Forwarded-For', '192.0.2.77')
+        .type('form')
+        .send({ _csrf: guestCsrf, password: `bad-${i}` })
+        .expect(401);
+    }
+    const guestLocked = await guestAgent
+      .post(`/e/${ev.id}/login`)
+      .set('X-Forwarded-For', '192.0.2.77')
+      .type('form')
+      .send({ _csrf: guestCsrf, password: 'bad-5' })
+      .expect(429);
+    assert.ok(Number(guestLocked.headers['retry-after']) >= 1);
+  } finally {
+    bfApp.close();
+    fs.rmSync(bfDir, { recursive: true, force: true });
+  }
 });
