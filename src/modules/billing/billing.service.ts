@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import Stripe from 'stripe';
 import type { z } from 'zod';
 import type { AppConfig } from '../../config/env.js';
-import { addMonths, isValidPlanId, type PlanId, PLANS } from '../../config/plans.js';
+import { addMonths, higherPlan, isValidPlanId, type PlanId, PLANS } from '../../config/plans.js';
 import { TEMPLATES } from '../../config/templates.js';
 import type { AppLogger } from '../../infrastructure/logger.js';
 import type { MailService } from '../../infrastructure/mail/mailService.js';
@@ -176,6 +176,8 @@ export class BillingService {
     const nowDate = new Date();
 
     const existingUser = await dataStore.getUserByEmail(email);
+    const isExtension = Boolean(existingUser);
+    const hasExistingPassword = Boolean(existingUser?.passwordHash);
     let user;
     let targetEvent;
     if (!existingUser) {
@@ -219,14 +221,14 @@ export class BillingService {
           ? null
           : existingUser.maxPhotos + planDef.maxPhotos;
       user = await dataStore.updateUser(existingUser.id, {
-        ...(cleanName && !existingUser.name ? { name: cleanName } : {}),
+        ...(cleanName ? { name: cleanName } : {}),
         ...(stripeCustomerId ? { stripeCustomerId } : {}),
         stripeSessionId: session.id,
         processedStripeSessionIds: processedIds,
         ...(existingUser.passwordHash
           ? {}
           : { setupTokenHash: tokenHash, setupTokenExpiresAt: tokenExpiresAt }),
-        plan: planDef.id,
+        plan: higherPlan(existingUser.plan, planDef.id),
         maxEvents: 1,
         maxPhotos: combinedMaxPhotos,
         maxVideoMinutes: existingUser.maxVideoMinutes + planDef.maxVideoMinutes,
@@ -236,7 +238,7 @@ export class BillingService {
       if (existingEvents[0]) {
         targetEvent = existingEvents[0];
       } else {
-        const defaultEventName = cleanName ? `Event von ${cleanName}` : 'Mein Event';
+        const defaultEventName = user.name ? `Event von ${user.name}` : 'Mein Event';
         targetEvent = await adminService.createEvent({
           name: defaultEventName,
           template: TEMPLATES[0]?.id ?? 'elegant-wedding',
@@ -263,6 +265,8 @@ export class BillingService {
         durationMonths: planDef.durationMonths,
         maxPhotos: user.maxPhotos,
         maxVideoMinutes: user.maxVideoMinutes,
+        isExtension,
+        hasExistingPassword,
       });
     } catch (err) {
       logger.error(

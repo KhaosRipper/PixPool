@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.3.4 - 2026-12-19
+
+- **Rechtstexte ausgefüllt**: Impressum, Datenschutzerklärung, AGB und AVV enthalten nun die vollständigen Anbieterdaten von TM Timo Mittenmüller (Schwabweg 22, 77767 Appenweier, `mittenmueller.timo@gmail.com`, USt-IdNr. `DE461679070`, Kleinunternehmerregelung nach § 19 UStG) ohne Platzhalter.
+- **Zweitbuchungen & Erweiterungs-E-Mails korrigiert**:
+  - Bei erneuter Buchung auf dieselbe E-Mail-Adresse wird der Kundenname konsistent aktualisiert (`Anrede` und `Event-Name` stimmen überein).
+  - Neuer `higherPlan`-Helper verhindert ein unbemerktes Paket-Downgrade bei Zusatzbuchungen (z. B. `Lite` auf bestehendes `Plus`-Konto).
+  - E-Mails bei Account-Erweiterungen weisen Laufzeit-Verlängerung und Gesamt-Kontingent eindeutig aus (`Erweiterung: +...`) und zeigen bei bereits gesetztem Passwort den direkten Login-Button (`Zum Kundenbereich anmelden`) statt `Passwort jetzt einrichten`.
+
 ## 3.3.3 - 2026-12-18
 
 - **Gästebuch-Aufgaben bleiben beim Download erhalten**:

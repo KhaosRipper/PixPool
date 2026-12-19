@@ -21,6 +21,8 @@ import { uploadWindowOpen } from '../../src/shared/eventWindows.js';
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pixpool-mt-'));
 const WEBHOOK_SECRET = 'whsec_test_pixpool_secret_123456';
 let appCtx: PixPoolApp;
+let testCfg: ReturnType<typeof loadConfig>;
+let testLogger: ReturnType<typeof createLogger>;
 let dataStore: DataStore;
 let scheduler: BackupScheduler;
 let mailService: MailService;
@@ -96,6 +98,8 @@ before(async () => {
     DEFAULT_EVENT_DURATION_DAYS: '60',
   });
   const logger = createLogger('silent');
+  testCfg = cfg;
+  testLogger = logger;
   dataStore = new DataStore(cfg);
   const adminAuth = new AdminAuthService(dataStore, cfg);
   await adminAuth.ensureMigrated();
@@ -228,10 +232,13 @@ test('Public landing page shows 3-column pricing table, UStG note, booking pages
 
   const impressum = await request(appCtx.app).get('/impressum').expect(200);
   assert.match(impressum.text, /§ 5 Digitale-Dienste-Gesetz \(DDG\)/);
-  assert.match(impressum.text, /\[DEIN NAME \/ FIRMA\]/);
-  assert.match(impressum.text, /\[ADRESSE\]/);
-  assert.match(impressum.text, /\[E-MAIL\]/);
-  assert.match(impressum.text, /\[UST-ID \/ KLEINUNTERNEHMER-HINWEIS\]/);
+  assert.match(impressum.text, /TM Timo Mittenmüller/);
+  assert.match(impressum.text, /Schwabweg 22/);
+  assert.match(impressum.text, /77767 Appenweier/);
+  assert.match(impressum.text, /mittenmueller\.timo@gmail\.com/);
+  assert.match(impressum.text, /DE461679070/);
+  assert.match(impressum.text, /§ 19 UStG/);
+  assert.doesNotMatch(impressum.text, /legal-placeholder/);
 
   const datenschutz = await request(appCtx.app).get('/datenschutz').expect(200);
   assert.match(datenschutz.text, /Datenschutzerklärung/);
@@ -1166,4 +1173,129 @@ test('Audio & video guestbook provides separate QR access, media upload, admin p
 
   const remaining = await dataStore.getGuestbookEntries(plusEvent.id);
   assert.equal(remaining.length, 0);
+});
+
+test('Repeat booking on same email updates name consistently, preserves higher plan, extends expiry, and renders extension email copy', async () => {
+  const email = 'repeat-kunde@example.com';
+
+  // 1. Erstbuchung Plus als Max Mustermann
+  const firstPayload = JSON.stringify({
+    id: 'evt_repeat_1',
+    type: 'checkout.session.completed',
+    data: {
+      object: {
+        id: 'cs_test_repeat_1',
+        customer: 'cus_repeat_1',
+        customer_details: { email, name: 'Max Mustermann' },
+        metadata: { plan: 'plus' },
+      },
+    },
+  });
+  const sig1 = Stripe.webhooks.generateTestHeaderString({
+    payload: firstPayload,
+    secret: WEBHOOK_SECRET,
+  });
+  await request(appCtx.app)
+    .post('/api/webhooks/stripe')
+    .set('Content-Type', 'application/json')
+    .set('stripe-signature', sig1)
+    .send(firstPayload)
+    .expect(200);
+
+  const userAfterFirst = await dataStore.getUserByEmail(email);
+  assert.ok(userAfterFirst);
+  assert.equal(userAfterFirst.name, 'Max Mustermann');
+  assert.equal(userAfterFirst.plan, 'plus');
+  assert.equal(userAfterFirst.maxPhotos, 5000);
+  assert.equal(userAfterFirst.maxVideoMinutes, 300);
+
+  // Passwort setzen und altes Event löschen (simuliert Szenario aus Produktion)
+  const firstMail = mailService.sentMails[mailService.sentMails.length - 1]!;
+  assert.equal(firstMail.isExtension, false);
+  assert.equal(firstMail.hasExistingPassword, false);
+  const setupToken = new URL(firstMail.setupUrl).searchParams.get('token')!;
+  const agent = request.agent(appCtx.app);
+  const setupPage = await agent.get(`/setup-account?token=${setupToken}`).expect(200);
+  await agent
+    .post('/setup-account')
+    .type('form')
+    .send({
+      _csrf: extractCsrf(setupPage.text),
+      token: setupToken,
+      password: 'RepeatPassword123!',
+      passwordRepeat: 'RepeatPassword123!',
+    })
+    .expect(302);
+
+  const oldEvents = await dataStore.getEventsByOwner(userAfterFirst.id);
+  assert.equal(oldEvents.length, 1);
+  await dataStore.deleteEvent(oldEvents[0]!.id);
+
+  // 2. Zweitbuchung Lite auf dieselbe E-Mail als Timo Mittenmüller
+  const beforeSecondMs = new Date(userAfterFirst.expiresAt).getTime();
+  const secondPayload = JSON.stringify({
+    id: 'evt_repeat_2',
+    type: 'checkout.session.completed',
+    data: {
+      object: {
+        id: 'cs_test_repeat_2',
+        customer: 'cus_repeat_1',
+        customer_details: { email, name: 'Timo Mittenmüller' },
+        metadata: { plan: 'lite' },
+      },
+    },
+  });
+  const sig2 = Stripe.webhooks.generateTestHeaderString({
+    payload: secondPayload,
+    secret: WEBHOOK_SECRET,
+  });
+  await request(appCtx.app)
+    .post('/api/webhooks/stripe')
+    .set('Content-Type', 'application/json')
+    .set('stripe-signature', sig2)
+    .send(secondPayload)
+    .expect(200);
+
+  const userAfterSecond = await dataStore.getUserByEmail(email);
+  assert.ok(userAfterSecond);
+  assert.equal(userAfterSecond.name, 'Timo Mittenmüller');
+  assert.equal(userAfterSecond.plan, 'plus'); // kein Downgrade von plus -> lite
+  assert.equal(userAfterSecond.maxPhotos, 6500);
+  assert.equal(userAfterSecond.maxVideoMinutes, 330);
+  const extendedDays =
+    (new Date(userAfterSecond.expiresAt).getTime() - beforeSecondMs) / 86_400_000;
+  assert.ok(
+    extendedDays >= 180 && extendedDays <= 185,
+    `Expected +6 months (~182d) extension, got ${extendedDays}d`
+  );
+
+  const newEvents = await dataStore.getEventsByOwner(userAfterSecond.id);
+  assert.equal(newEvents.length, 1);
+  assert.equal(newEvents[0]!.name, 'Event von Timo Mittenmüller');
+
+  const secondMail = mailService.sentMails[mailService.sentMails.length - 1]!;
+  assert.equal(secondMail.name, 'Timo Mittenmüller');
+  assert.equal(secondMail.eventName, 'Event von Timo Mittenmüller');
+  assert.equal(secondMail.isExtension, true);
+  assert.equal(secondMail.hasExistingPassword, true);
+  assert.match(secondMail.setupUrl, /\/admin\/login$/);
+
+  // Prüfe tatsächlich gerenderten HTML-/Text-Inhalt der Erweiterungs-E-Mail
+  const delivered: Array<{ subject: string; text: string; html: string }> = [];
+  const captureMailService = new MailService(testCfg, testLogger, {
+    sendMail: (msg: { subject: string; text: string; html: string }) => {
+      delivered.push(msg);
+      return Promise.resolve({ messageId: 'test-id' });
+    },
+  } as never);
+  await captureMailService.sendAccountSetupEmail(secondMail);
+  assert.equal(delivered.length, 1);
+  assert.equal(delivered[0]!.subject, 'Dein PixPool-Account wurde erweitert – jetzt anmelden');
+  assert.match(delivered[0]!.html, /Hallo Timo Mittenmüller,/);
+  assert.match(delivered[0]!.html, /Event von Timo Mittenmüller/);
+  assert.match(delivered[0]!.html, /Erweiterung: \+Lite \(14,90 €, \+6 Monate\)/);
+  assert.match(delivered[0]!.html, /Gesamt-Kontingent: 6\.500 Fotos · 330 Min\./);
+  assert.match(delivered[0]!.html, /Zum Kundenbereich anmelden/);
+  assert.doesNotMatch(delivered[0]!.html, /Passwort jetzt einrichten/);
+  assert.doesNotMatch(delivered[0]!.html, /Max Mustermann/);
 });

@@ -44,6 +44,16 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
   },
 };
 
+const PLAN_RANK: Record<PlanId, number> = {
+  lite: 0,
+  plus: 1,
+  premium: 2,
+};
+
+export function higherPlan(a: PlanId, b: PlanId): PlanId {
+  return PLAN_RANK[a] >= PLAN_RANK[b] ? a : b;
+}
+
 export function planSupportsGuestbookPrompts(planId?: PlanId): boolean {
   return planId ? PLANS[planId].guestbookPrompts : false;
 }

@@ -55,7 +55,7 @@ after(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-test('Package metadata, LICENSE, and Unraid template match PixPool 3.3.3 by KhaosRipper', () => {
+test('Package metadata, LICENSE, and Unraid template match PixPool 3.3.4 by KhaosRipper', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(cfg.PROJECT_ROOT, 'package.json'), 'utf8')) as {
     name: string;
     version: string;
@@ -65,10 +65,10 @@ test('Package metadata, LICENSE, and Unraid template match PixPool 3.3.3 by Khao
     fs.readFileSync(path.join(cfg.PROJECT_ROOT, 'package-lock.json'), 'utf8')
   ) as { name: string; version: string };
   assert.equal(pkg.name, 'pixpool');
-  assert.equal(pkg.version, '3.3.3');
+  assert.equal(pkg.version, '3.3.4');
   assert.equal(pkg.author, 'KhaosRipper');
   assert.equal(lock.name, 'pixpool');
-  assert.equal(lock.version, '3.3.3');
+  assert.equal(lock.version, '3.3.4');
 
   const lic = fs.readFileSync(path.join(cfg.PROJECT_ROOT, 'LICENSE'), 'utf8');
   assert.match(lic, /Copyright \(c\) 2026 Andreas \(Malorley\)/);
@@ -232,9 +232,9 @@ test('FileSessionStore persists and expires sessions cleanly', async () => {
   store.stop();
 });
 
-test('EJS views compile cleanly for v3.3.3', async () => {
+test('EJS views compile cleanly for v3.3.4', async () => {
   const html = await ejs.renderFile(path.join(cfg.VIEWS_DIR, 'admin', 'event-print.ejs'), {
-    APP_VERSION: '3.3.3',
+    APP_VERSION: '3.3.4',
     event: { id: '123', name: 'Testparty', template: 'botanical-garden', password: 'abc' },
     guestUrl: 'https://fotos.example.com/e/123?pwd=abc',
     qr: 'data:image/png;base64,AA==',
@@ -242,9 +242,9 @@ test('EJS views compile cleanly for v3.3.3', async () => {
     guestbookQr: 'data:image/png;base64,BB==',
     printTarget: 'gallery',
   });
-  assert.match(html, /\/css\/print\.css\?v=3\.3\.3/);
-  assert.match(html, /\/js\/print-challenges\.js\?v=3\.3\.3/);
-  assert.match(html, /\/js\/print\.js\?v=3\.3\.3/);
+  assert.match(html, /\/css\/print\.css\?v=3\.3\.4/);
+  assert.match(html, /\/js\/print-challenges\.js\?v=3\.3\.4/);
+  assert.match(html, /\/js\/print\.js\?v=3\.3\.4/);
   assert.match(html, /id="print-occasion"/);
   assert.match(html, /id="print-target"/);
   void logger;

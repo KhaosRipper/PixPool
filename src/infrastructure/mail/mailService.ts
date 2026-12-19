@@ -14,6 +14,8 @@ export interface AccountSetupMailPayload {
   durationMonths?: number;
   maxPhotos?: number | null;
   maxVideoMinutes?: number;
+  isExtension?: boolean;
+  hasExistingPassword?: boolean;
 }
 
 export interface PasswordResetMailPayload {
@@ -77,54 +79,99 @@ export class MailService {
         : payload.maxPhotos !== undefined
           ? `${payload.maxPhotos.toLocaleString('de-DE')} Fotos`
           : null;
-    const planLineParts = [
-      payload.planName
-        ? `Paket: ${payload.planName}${payload.priceFormatted ? ` (${payload.priceFormatted})` : ''}`
-        : null,
-      payload.durationMonths
-        ? `Laufzeit: ${payload.durationMonths} Monate (bis ${expiryDate})`
-        : null,
-      photoLimitText ? `Fotos: ${photoLimitText}` : null,
-      payload.maxVideoMinutes !== undefined ? `Videos: ${payload.maxVideoMinutes} Min.` : null,
-    ].filter((part): part is string => Boolean(part));
+    const planLineParts = payload.isExtension
+      ? [
+          payload.planName
+            ? `Erweiterung: +${payload.planName}${
+                payload.priceFormatted || payload.durationMonths
+                  ? ` (${[
+                      payload.priceFormatted,
+                      payload.durationMonths ? `+${payload.durationMonths} Monate` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(', ')})`
+                  : ''
+              }`
+            : null,
+          `Gesamt aktiv bis ${expiryDate}`,
+          photoLimitText || payload.maxVideoMinutes !== undefined
+            ? `Gesamt-Kontingent: ${[
+                photoLimitText,
+                payload.maxVideoMinutes !== undefined ? `${payload.maxVideoMinutes} Min.` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}`
+            : null,
+        ].filter((part): part is string => Boolean(part))
+      : [
+          payload.planName
+            ? `Paket: ${payload.planName}${payload.priceFormatted ? ` (${payload.priceFormatted})` : ''}`
+            : null,
+          payload.durationMonths
+            ? `Laufzeit: ${payload.durationMonths} Monate (bis ${expiryDate})`
+            : null,
+          photoLimitText ? `Fotos: ${photoLimitText}` : null,
+          payload.maxVideoMinutes !== undefined ? `Videos: ${payload.maxVideoMinutes} Min.` : null,
+        ].filter((part): part is string => Boolean(part));
     const planSummaryText = planLineParts.join(' · ');
 
-    const subject = 'Dein PixPool-Account ist bereit – Passwort jetzt einrichten';
+    const isExistingLogin = Boolean(payload.hasExistingPassword);
+    const subject = isExistingLogin
+      ? 'Dein PixPool-Account wurde erweitert – jetzt anmelden'
+      : 'Dein PixPool-Account ist bereit – Passwort jetzt einrichten';
+    const heading = isExistingLogin
+      ? 'Dein PixPool-Account wurde erweitert'
+      : 'Dein PixPool-Account ist bereit';
+    const introText = payload.isExtension
+      ? `Dein bestehender PixPool-Account und dein Event „${payload.eventName}“ wurden automatisch erweitert (Hosting aktiv bis ${expiryDate}).`
+      : `Dein Event „${payload.eventName}“ wurde automatisch vorbereitet (Hosting aktiv bis ${expiryDate}).`;
+    const introHtml = payload.isExtension
+      ? `vielen Dank für deine Buchung bei <strong>PixPool</strong>! Dein bestehender PixPool-Account und dein Event <strong>„${escapeHtml(payload.eventName)}“</strong> wurden automatisch erweitert (Hosting aktiv bis <strong>${escapeHtml(expiryDate)}</strong>).`
+      : `vielen Dank für deine Buchung bei <strong>PixPool</strong>! Dein Event <strong>„${escapeHtml(payload.eventName)}“</strong> wurde automatisch vorbereitet (Hosting aktiv bis <strong>${escapeHtml(expiryDate)}</strong>).`;
+    const ctaLabel = isExistingLogin ? 'Zum Kundenbereich anmelden' : 'Passwort jetzt einrichten';
+    const step1Text = isExistingLogin
+      ? '1. Über den Link oben mit deinem bestehenden Kunden-Passwort anmelden.'
+      : '1. Über den Link oben dein Kunden-Passwort festlegen (gültig für 7 Tage).';
+    const step1Html = isExistingLogin
+      ? 'Über den Button oben mit deinem bestehenden Kunden-Passwort anmelden.'
+      : 'Über den Button oben dein persönliches Kunden-Passwort festlegen (Link 7 Tage gültig).';
 
     const text = [
       greeting,
       '',
       'vielen Dank für deine Buchung bei PixPool!',
-      `Dein Event „${payload.eventName}“ wurde automatisch vorbereitet (Hosting aktiv bis ${expiryDate}).`,
+      introText,
       ...(planSummaryText ? [planSummaryText] : []),
       ...(payload.guestPassword ? [`Vorläufiges Gäste-Passwort: ${payload.guestPassword}`] : []),
       '',
-      'Richte jetzt dein persönliches Passwort ein, um dich im Kundenbereich anzumelden:',
+      isExistingLogin
+        ? 'Melde dich direkt im Kundenbereich an:'
+        : 'Richte jetzt dein persönliches Passwort ein, um dich im Kundenbereich anzumelden:',
       payload.setupUrl,
       '',
       'Nächste Schritte:',
-      '1. Über den Link oben dein Kunden-Passwort festlegen (gültig für 7 Tage).',
+      step1Text,
       '2. Im Adminbereich Design-Template wählen, Event-Namen anpassen und QR-Tischkarten drucken bzw. NFC-Tag beschreiben.',
       '3. Gäste-Uploads moderieren und nach der Feier alle Medien in Originalqualität als ZIP herunterladen.',
     ].join('\n');
 
     const html = `
       <div style="font-family:system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;color:#1f2937;line-height:1.5;">
-        <h2 style="margin-bottom:12px;">Dein PixPool-Account ist bereit</h2>
+        <h2 style="margin-bottom:12px;">${escapeHtml(heading)}</h2>
         <p>${escapeHtml(greeting)}</p>
-        <p>vielen Dank für deine Buchung bei <strong>PixPool</strong>! Dein Event <strong>„${escapeHtml(payload.eventName)}“</strong> wurde automatisch vorbereitet (Hosting aktiv bis <strong>${escapeHtml(expiryDate)}</strong>).</p>
+        <p>${introHtml}</p>
         ${planSummaryText ? `<p style="padding:12px 14px;background:#f3f4f6;border-radius:8px;font-size:14px;">${escapeHtml(planSummaryText)}</p>` : ''}
         ${payload.guestPassword ? `<p style="font-size:14px;">Vorläufiges Gäste-Passwort für dein Event: <code style="background:#f3f4f6;padding:2px 6px;border-radius:4px;font-weight:600;">${escapeHtml(payload.guestPassword)}</code></p>` : ''}
         <p style="margin:24px 0;">
           <a href="${escapeHtml(payload.setupUrl)}" style="display:inline-block;padding:12px 20px;background:#0f766e;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;">
-            Passwort jetzt einrichten
+            ${escapeHtml(ctaLabel)}
           </a>
         </p>
         <div style="font-size:14px;margin-bottom:16px;">
           <strong>Nächste Schritte:</strong>
           <ol style="margin:8px 0 0 18px;padding:0;">
-            <li>Über den Button oben dein persönliches Kunden-Passwort festlegen (Link 7 Tage gültig).</li>
-            <li>Im Kundenbereich Design-Template wählen und QR-Tischkarten drucken oder NFC-Tag erstellen.</li>
+            <li>${escapeHtml(step1Html)}</li>
+            <li>Im Adminbereich Design-Template wählen und QR-Tischkarten drucken oder NFC-Tag erstellen.</li>
             <li>Fotos &amp; Videos moderieren und gesammelt als ZIP-Archiv herunterladen.</li>
           </ol>
         </div>

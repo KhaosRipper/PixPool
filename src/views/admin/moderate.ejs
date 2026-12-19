@@ -1,7 +1,7 @@
 <%- include('../partials/head', { title: 'Moderation – ' + event.name }) %>
 <nav class="navbar">
   <div class="container">
-    <a class="brand" href="/admin" style="color:inherit;"><img src="/img/pixpool-icon.png?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.3.3' %>" alt="" class="brand-logo" width="28" height="28">PixPool Admin</a>
+    <a class="brand" href="/admin" style="color:inherit;"><img src="/img/pixpool-icon.png?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.3.4' %>" alt="" class="brand-logo" width="28" height="28">PixPool Admin</a>
     <div class="row">
       <a href="/admin/events/<%= event.id %>/gaestebuch" class="btn btn-outline btn-sm">Gästebuch (<%= guestbookEntries.length %>)</a>
       <a href="/admin/events/<%= event.id %>" class="btn btn-secondary btn-sm">Event-Einstellungen</a>
@@ -79,5 +79,5 @@
     <% } %>
   </section>
 </div>
-<script src="/js/admin.js?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.3.3' %>"></script>
+<script src="/js/admin.js?v=<%= typeof APP_VERSION !== 'undefined' ? APP_VERSION : '3.3.4' %>"></script>
 <%- include('../partials/foot') %>
